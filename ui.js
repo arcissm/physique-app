@@ -328,10 +328,106 @@ function recovery(){
  const s=current.selected.sleep, t=current.selected.training;
  return `<section>${head('observation','Recovery & training')}<div class="stats">${stat('Night sleep',duration(s.night_minutes))}${stat('Naps logged',num(s.nap_count))}${stat('Total sleep',s.sleep_hours==null?'—':duration(s.sleep_hours*60))}${stat('Sessions logged',num(t.sessions))}</div></section>`;
 }
+// Both views share a fixed drawing scale and neutral stance. Units are illustration coordinates.
+let figureView='front';
+function portrait(shape,id,view){
+ const {shoulders:s,chest:c,arms:a,definition:d,projection:p,waist:w,hips:h}=shape;
+ const W=33+25*w,H=40+15*h,C=46+11*c,S=55+11*s,A=12+11*a;
+ const tint=id==='goal'?'#ff4955':'#babdcb';
+ const paint=name=>'url(#'+id+'-'+name+')';
+ const path=(line,fill,opacity=1,edge='none',width=.8)=>
+  `<path d="${line}" fill="${fill}" opacity="${opacity}" stroke="${edge}" stroke-width="${width}" stroke-linejoin="round"/>`;
+ const ink='#100f16',light='#fff3dc',rim='#fb4552',skin=paint('bronze'),shade=paint('shadow');
+ const mirror=part=>part+'<g transform="scale(-1 1)">'+part+'</g>';
+ const gradient=(name,colors)=>`<linearGradient id="${id}-${name}">${colors.map((color,i)=>`<stop offset="${i/(colors.length-1)}" stop-color="${color}"/>`).join('')}</linearGradient>`;
+ const defs=`<defs>${gradient('bronze',['#663039','#ae8274','#dbb59a','#ebc6a8','#997164','#422530'])}
+ ${gradient('shadow',['#311e27','#795048','#b78872','#5c3737'])}
+ ${gradient('fabric',['#0c0d13','#393743','#1d1c24','#101017','#40323a','#09090f'])}
+ <radialGradient id="${id}-halo"><stop stop-color="#9b1c2d"/><stop offset="1" stop-color="#170e13"/></radialGradient></defs>`;
+ const stand=`<rect x="-108" width="216" height="290" fill="${paint('halo')}"/>
+ <circle cy="109" r="91" fill="none" stroke="#f44a52" stroke-opacity=".4" stroke-width=".6"/>`+
+ mirror(path('M2 16H40L89 65V270M2 21H38L85 68V270M2 26H36L81 71V270','none',.28,'#ff8585',.65))+
+ [88,130,188,216].map(y=>path('M-104 '+y+'H104','none',.22,tint,.7)).join('');
+ function front(){
+  const arm=`M${C-10} 91 Q${S+A-1} 71 ${S+A} 108 C${S+A+1} 119 ${S+A-2} 120 ${S+A+1} 131 Q${S+A+6} 143 ${S+15} 166 C${S+23} 184 83 207 82 228 L87 247 L84 261 L76 264 L68 257 L69 244 Q64 252 63 244 L69 225 Q${S-5} 194 ${S-5} 177 L${S-5} 164 Q${S-A-9} 144 ${C-1} 116Z`;
+  const limb=path(arm,skin,1,ink)+
+   path(`M${S+A-3} 111Q${S+4} 85 ${C-6} 105Q${S} 72 ${S+A-3} 111`,light,.48)+
+   path(`M${C} 118Q${S-9} 104 ${S+A-1} 120 Q${S} 114 ${S-3} 135 L${C} 129Z`,ink,.48)+
+   path(`M${S+A-4} 123Q${S-10} 129 ${S+4} 160Q${S+17} 152 ${S+A-4} 123`,light,.21+.25*a)+
+   path(`M${S+12} 155Q${S-3} 186 78 221L72 217Q${S-4} 177 ${S+12} 155`,ink,.47)+
+   path('M69 226L79 230 73 243 75 259 68 255 70 240 64 247Z',ink,.53)+
+   path('M84 244L80 258M80 243L77 257M75 244L74 255','none',.52,ink);
+  const outline=`L16 52 Q15 69 24 73 L${S-4} 84 Q${S-14} 98 ${C} 118 C${C+3} 137 ${W-8} 149 ${W-4*p} 169 S${W+9*p} 197 ${H-2} 217 L${H} 244`;
+  const torso=path(`M0 51${outline} H${-H} L${2-H} 217 C${-W-9*p} 197 ${8-W} 189 ${4*p-W} 169 S${-C-3} 137 ${-C} 118 Q${14-S} 98 ${4-S} 84 L-24 73 Q-15 69 -16 52Z`,skin,1,ink);
+  const muscle=path(`M15 61L8 87 25 78 43 84 13 83 3 90Z`,ink,.32)+
+   path(`M2 95Q24 82 ${C-6} 94L${C} 115Q${C-8} 132 7 128Q-1 120 2 95`,light,.22)+
+   path(`M1 109Q1 129 17 126Q${C-6} 126 ${C-3} 109Q${C} 129 23 133L4 130Z`,ink,.22+.52*c)+
+   path(`M${C-2} 113Q${C-16} 139 ${W-9} 170L${W-2} 153Q${W-4} 167 ${W-1} 175Q${W-17} 154 ${C-2} 113`,ink,.20+.23*d)+
+   path(`M${C-18} 121q3 -2 6 0q-2 4 -6 0`,ink,.55)+
+   [0,1,2].map(i=>`<g transform="translate(0 ${134+i*17}) scale(${1-i*.065} 1)">`+
+    path('M2 2Q19 -4 22 7L19 12 3 11Z',light,.44*d)+
+    path('M1 3L3 11Q17 10 22 14L5 14 0 18Z M26 5L38 -3 28 10Z',ink,.55*d)+'</g>').join('')+
+   path(`M${W-1} 183 Q${W-9} 202 5 222 Q${W-18} 200 ${W-1} 183`,ink,.04+.65*d)+
+   path(`M${W-2} 174Q${W+3} 202 4 209Q${W-6} 198 ${W-2} 174`,ink,.16*p)+
+   path(`M${W+2} 186Q${W+7} 206 33 210Q${W} 203 ${W+2} 186`,ink,.47*p);
+  const head=path('M-21 34Q-25 7 0 7Q25 7 21 34L24 32 21 45 18 46 16 55 6 64H-6L-16 55 -18 46 -21 45 -24 32Z',shade,1,ink)+
+   path('M-21 33Q-26 6 0 6Q25 6 21 33L16 22 0 19 -16 22Z',ink)+
+   path('M-17 29L0 33 18 27 13 42 5 46 11 50 4 58 -4 58 -13 47 -17 45Z',ink,.74)+
+   path('M-17 26L-12 36 -16 38 -18 32ZM1 32L4 45 -2 44Z M-10 51L-5 57H4L-5 60Z M-14 31L-4 35 -11 34Z M6 35L15 31 11 34Z',light,.43);
+  const shorts=path(`M${-H} 210 Q0 222 ${H} 210 L${H+8} 290H${-H-8}Z`,paint('fabric'),1,ink)+
+   path(`M${-H} 211 Q0 223 ${H} 211 L${H} 222 Q0 234 ${-H} 222Z`,ink,1,'#756063')+
+   mirror(path(`M${H-5} 224L${H} 290H${H-4}L${H-9} 225Z`,rim,.85)+path('M0 252L3 290H0ZM0 242L38 229 12 243 33 241 5 249Z',ink,.66)+path('M0 224L5 244','none',1,'#b0a49b',1.2));
+  return mirror(limb)+torso+mirror(muscle)+path('M-2 185Q0 182 2 185L0 190Z',ink,.66)+head+shorts;
+ }
+ function side(){
+  const B=26+15*w+17*p,T=32+15*c,R=26+10*w+6*p,G=36+12*h;
+  const contour=`M-13 41 Q-12 63 -24 75 Q-45 90 -36 130 C-32 149 -24 164 -30 182 Q${-R-6} 200 ${-R} 217 L${B-6} 222 C${B+1} 207 ${B+3} 188 ${B-1} 175 C${B-4} 161 ${T-10} 141 ${T-6} 130 C${T+7} 124 ${T} 95 23 82 Q11 76 14 55Z`;
+  const trunk=path(contour,skin,1,ink)+
+   `<clipPath id="${id}-torso"><path d="${contour}"/></clipPath><g clip-path="url(#${id}-torso)">`+
+   path(`M15 84 Q${T} 98 ${T-2} 122 Q32 131 8 128 Q26 111 15 84`,light,.28)+
+   path(`M0 109Q11 132 ${T-3} 125Q${T-7} 137 5 129Z`,ink,.32+.44*c)+
+   path(`M${T-4} 119l3 1 -2 3 -3 -1Z`,ink,.66)+
+   path(`M${B-4} 176 Q${B+2} 200 ${B-9} 212 Q8 216 -29 207 Q${B-9} 213 ${B-4} 176`,ink,.13+.19*p)+
+   path(`M${B} 185l-3 1 3 4Z`,ink,.6)+
+   path(`M-25 170Q-9 181 -4 200 Q-25 185 ${-R} 206Z`,ink,p*.23)+
+   path(`M-6 193L${B-6} 216Q11 213 -6 193 M9 139L28 145 12 149 25 159 6 155Z`,ink,.36*d)+
+   [0,1,2].map(i=>path(`M12 ${133+i*16} l16 3 2 10 -10 -1Z`,light,.43*d)).join('')+'</g>';
+  const skull=path('M-16 49Q-40 6 4 7Q26 7 24 31L23 34 29 42 24 44 23 51 21 60 15 61 1 57 -5 50Z',skin,1,ink)+
+   path('M-17 50Q-29 31 -20 16 Q-9 -1 17 10Q25 14 25 21L6 20 1 35 -7 32 -8 43Z',ink)+
+   path('M24 32L10 30 19 38 22 35ZM2 42L13 50 23 48 20 53 20 58 10 55Z',ink,.68)+
+   path('M-2 37Q-9 29 -6 41L-2 43Z',shade);
+  const pants=path(`M${-R} 209 Q0 219 ${B-4} 210 L${B-2} 233 44 290H-39Q${-G-10} 248 ${-R} 209`,paint('fabric'),1,ink)+
+   path(`M${-R} 209Q0 219 ${B-4} 210L${B-3} 222Q0 231 ${-R-3} 221Z`,ink,1,'#716069')+
+   path('M-11 226L-14 290H-10L-7 226Z',rim)+path('M-4 231L23 237 -5 243 24 242 0 266Z',ink,.6);
+  const x=11+12*a,y=13+14*s;
+  const limb=path(`M-28 126 Q${-y-19} 82 -9 83 C${y} 84 ${y-4} 111 ${x-4} 122 Q${x+1} 144 2 166 C6 183 -7 201 -6 225L1 242 -1 249 -6 244 -5 257 -12 262 -23 256 -26 242 -22 225 Q-31 181 -25 167 Q${-x-17} 140 -28 126`,skin,1,ink)+
+   path(`M-29 113Q-26 78 0 87Q${y-3} 94 8 110Q-10 98 -29 113`,light,.41)+
+   path(`M-28 114Q-7 104 ${x-5} 118L-7 121 -22 141 -18 119Z`,ink,.3+.19*s)+
+   path(`M${x-6} 119Q${x+1} 149 -2 158Q-12 127 ${x-6} 119`,light,.37*a)+
+   path('M-25 130L-16 148 -22 164 -12 153 -5 163 -21 168Z M-4 168L-12 194 -11 220 -17 195Z',ink,.38)+
+   path('M-22 235L-18 253 -11 257M-18 238L-14 250 -8 254M-12 228L-6 243','none',.48,ink);
+  return trunk+skull+pants+limb;
+ }
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-104 0 208 290" role="img" aria-label="${id==='goal'?'Goal':'Recorded'} build, ${view} view">${defs+stand+(view==='front'?front():side())}</svg>`;
+}
+function physiques(){
+ const f=current.figures;
+ if(!f)return '';
+ const tabs=['front','side'].map(v=>`<button type="button" data-do="pose-${v}" aria-pressed="${v===figureView}" class="${v===figureView?'on':''}">${v==='side'?'Side':'Front'}</button>`).join('');
+ const panel=(title,shape,id)=>`<figure><figcaption>${title}</figcaption>${portrait(shape,id,figureView)}</figure>`;
+ const stats=[['waist','Abdomen','cm'],['hips','Hips','cm'],['weight','Weight','kg']].map(([k,label,unit])=>{
+  const r=f.readings[k];
+  return r?`<div><small>${label}</small><b>${num(r.value)} ${unit}</b><small>${short(r.date)}</small></div>`:'';
+ }).join('');
+ return `<section class="wide physiques">${head('Body','Physique','<div class="seg">'+tabs+'</div>')}
+ <div class="pair">${panel(day===today?'Current':'As of '+short(day),f.shape,'recorded')}${panel('Goal',f.goal,'goal')}</div>
+ <div class="readings">${stats}</div>
+ <p>Illustration based on ${short(f.study)} proportions and the latest measurements through ${short(day)}. The goal stays fixed.</p></section>`;
+}
 function body(){
  const e=current.review.evidence.body;
  const entries=current.series.slice(-span).flatMap(r=>r.measurements.map(m=>({...m,date:r.date}))).reverse();
- return graph()+`<section>${head('waist','Weekly change')}<small>Comparable readings over 28 days</small>
+ return physiques()+graph()+`<section>${head('waist','Weekly change')}<small>Comparable readings over 28 days</small>
  ${['weight','waist'].map(k=>`<div class="line"><span>${k==='weight'?'Weight':'Abdomen'}<br><small>${esc(e[k].conditions?.site||e[k].status.replaceAll('_',' '))}</small></span><b>${e[k].per_week==null?'—':num(e[k].per_week)+' '+e[k].unit+' / wk'}</b></div>`).join('')}
  <p>The chart shows daily averages. Weekly rates use readings taken under matching conditions.</p></section>
  <section class="wide">${head('weight','Measurements')}<div>${entries.map(m=>`<div class="line"><span>${short(m.date)} · ${esc(m.conditions.site||m.kind)}</span><b>${num(m.value)} ${m.unit}</b></div>`).join('')||'<p>No readings yet.</p>'}</div></section>`
@@ -359,6 +455,7 @@ document.addEventListener('click',async e=>{
  if(['Today','Body','Journal','Coach'].includes(action)){page=action;render();scrollTo(0,0)}
  if(['weight','waist'].includes(action)){metric=action;siteChoice=null;render()}
  if(action.startsWith('range')){span=Number(action.slice(5));render()}
+ if(action==='pose-side'||action==='pose-front'){figureView=action.slice(5);render()}
  if(action==='prev'||action==='next')load(shift(action==='prev'?-1:1));
  if(action==='logout')await (reader?forget():lock());
  if(action==='refresh')await refresh();

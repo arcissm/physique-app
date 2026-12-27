@@ -165,3 +165,15 @@ section{border-radius:5px}.grid>.chartcard .chart svg{height:150px}.head{margin-
 .login .trust{display:flex;align-items:center;gap:10px;cursor:pointer}
 .trust input{width:20px;height:20px;accent-color:var(--accent)}
 .trust+p{color:var(--sub);font-size:14px;line-height:1.5;margin-bottom:18px}
+.physiques{background:linear-gradient(120deg,#1c1619,#101013 60%);border-top:2px solid var(--signal)}
+.physiques .head{margin-bottom:10px}
+.physiques .head h2{margin:0}
+.pair,.readings{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:auto;max-width:660px}
+.pair figure{margin:0;min-width:0}
+.pair svg{display:block;width:100%;height:auto}
+.pair figcaption{text-align:center;text-transform:uppercase;letter-spacing:.16em;font:700 12px/2.8 var(--display);letter-spacing:.16em;border-bottom:1px solid #77717a}
+.pair figure+figure figcaption{color:var(--accent);border-color:var(--signal)}
+.readings{display:flex;justify-content:space-around;text-align:center;padding:16px 0 10px}
+.readings b{display:block;font-size:clamp(14px,3.8vw,20px)}
+.physiques p{text-align:center;font-size:13px;margin:5px auto;max-width:520px}
+@media(max-width:500px){.physiques{padding:12px}.physiques .head{gap:4px}.physiques h2{font-size:16px}}
