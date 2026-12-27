@@ -4,22 +4,80 @@ const reader=true, demo=false, saving=false;
 let sample=false;
 let days, dates=[], today, day, current, key, timer, siteChoice=null;
 let page='Today', metric='weight', span=28, request=0, updated='';
+// Only the authenticated, decrypt-only CryptoKey is persisted. No journal cache.
+let remembered=false;
+const peers=typeof BroadcastChannel==='function'?new BroadcastChannel('physique-lock'):null;
+if(peers)peers.onmessage=e=>{if(e.data==='forget'){remembered=false;lock()}};
+function deviceKey(action,value,id=request){
+ return new Promise((resolve,reject)=>{
+  const opening=indexedDB.open('physique-device',1);
+  opening.onupgradeneeded=()=>opening.result.createObjectStore('keys');
+  opening.onerror=()=>reject(opening.error);
+  opening.onsuccess=()=>{
+   const db=opening.result;
+   try{
+    if(id!==request)return resolve();
+    const tx=db.transaction('keys',action==='read'?'readonly':'readwrite');
+    tx.onabort=()=>reject(tx.error);
+    const store=tx.objectStore('keys');
+    const op=action==='read'?store.get('dashboard'):action==='save'?store.put(value,'dashboard'):store.delete('dashboard');
+    tx.oncomplete=()=>resolve(op.result);
+   }catch(error){reject(error)}
+   finally{db.close()}
+  };
+ });
+}
+async function restore(){
+ remembered=false;
+ lock();
+ const id=request;
+ try{
+  const saved=await deviceKey('read');
+  if(id!==request||!saved)return;
+  remembered=true;
+  showForget();
+  $('.login p[role]').textContent='Opening journal…';
+  if(saved.extractable!==false||saved.algorithm.name!=='AES-GCM'||saved.algorithm.length!==256||
+     saved.usages.length!==1||saved.usages[0]!=='decrypt')throw Error();
+  await refresh(saved);
+ }catch{
+  if(id===request)$('.login p[role]').textContent='Device storage unavailable. Use your recovery key.';
+ }
+}
+async function forget(){
+ if(sample||!remembered)return lock();
+ if(!window.confirm('Forget this device? You’ll need your recovery key to open Physique again.'))return;
+ lock();
+ const id=request;
+ try{
+  await deviceKey('delete');
+  peers?.postMessage('forget');
+  if(id===request){remembered=false;lock()}
+ }catch{
+  if(id===request)$('.login p[role]').textContent='Could not remove the saved key. This device may still unlock automatically.';
+ }
+}
+function showForget(){
+ $('.login').insertAdjacentHTML('beforeend',btn('logout','Forget this device','Forget this device','link'));
+}
 function lock(){
  request++;sample=false;
  days=current=key=day=today=siteChoice=null;
  dates=[];page='Today';updated='';
  $('nav').innerHTML=$('#session').innerHTML=$('#message').textContent='';
- $('#app').innerHTML='<form class="login"><h1>Physique</h1><p>Read-only dashboard</p><label>Dashboard key<input type="password" name="key" autocapitalize="none" spellcheck="false" autocomplete="current-password" required></label><button class="primary">Unlock</button><p role="alert"></p><section class="try"><button type="button" class="link" data-do="sample">Explore sample data →</button><p>Fictional records. No key needed.</p></section></form>';
+ $('#app').innerHTML='<form class="login"><h1>Physique</h1><p>Read-only dashboard</p><label>Dashboard key<input type="password" name="key" autocapitalize="none" spellcheck="false" autocomplete="current-password" required></label><label class="trust"><input type="checkbox" name="remember">Remember this device</label><p>Anyone using this unlocked device can open your journal if remembered. Keep your key in a password manager for recovery.</p><button class="primary">Unlock</button><p role="alert"></p><section class="try"><button type="button" class="link" data-do="sample">Explore sample data →</button><p>Fictional records. No key needed.</p></section></form>';
+ if(remembered)showForget();
  $('.login').onsubmit=async e=>{
   e.preventDefault();
   const secret=e.target.elements.key.value.trim();
-  e.target.reset();
+  const persist=e.target.elements.remember.checked;
+  e.target.elements.key.value="";
   const id=++request;
   try{
    const raw=Uint8Array.from(atob(secret),c=>c.charCodeAt(0));
    if(raw.length!==32)throw Error();
    const candidate=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
-   if(id===request)await refresh(candidate);
+   if(id===request)await refresh(candidate,persist?"save":"delete");
   }catch{if(id===request)$('.login p[role]').textContent='Invalid dashboard key.'}
  };
 }
@@ -38,7 +96,7 @@ async function openSample(){
 document.addEventListener('click',e=>{
  if(e.target.closest('button')?.dataset.do==='sample')openSample();
 });
-async function refresh(candidate=key){
+async function refresh(candidate=key,action){
  if(!candidate)return;
  const id=++request;
  try{
@@ -54,10 +112,23 @@ async function refresh(candidate=key){
   const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:blob.slice(9,21),additionalData:version},candidate,blob.slice(21));
   const data=JSON.parse(new TextDecoder().decode(decoded));
   if(id!==request)return;
+  let warning='';
+  if(action&&(action==='save'||remembered)){
+   try{
+    await deviceKey(action,candidate,id);
+    if(id!==request)return;
+    remembered=action==='save';
+    if(!remembered)peers?.postMessage('forget');
+   }catch{
+    if(id!==request)return;
+    warning=remembered?'Could not update saved access. Previous key may remain.':'Storage unavailable. Unlocked for this session only.';
+   }
+  }
   const latest=day===today;
   key=candidate;days=data.days;dates=Object.keys(days).sort();today=dates.at(-1);
   updated=new Date(data.generated).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
   load(latest||!days[day]?today:day);
+  if(warning) toast(warning);
  }catch{
   if(id!==request)return;
   if(current){updated='Refresh failed · '+updated.replace(/^Refresh failed · /,'');render()}
@@ -69,7 +140,7 @@ function load(d){
  day=d;current=days[d];render();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key)refresh()});
-window.addEventListener('pageshow',e=>{if(e.persisted)lock()});
+window.addEventListener('pageshow',e=>{if(e.persisted)restore()});
 
 
 const icons={
@@ -274,7 +345,7 @@ function layout(){
 }
 function render(){
  $('nav').innerHTML=['Today','Body','Journal','Coach'].map(n=>btn(n,n,icon(n)+n,n===page?'on':'')).join('');
- $('#session').innerHTML=reader&&sample?btn('logout','Exit sample','Exit sample','link'):(demo?'<span class="demo">Sample data</span>':btn('refresh','Refresh',icon('refresh'))+btn('logout','Lock journal',icon('lock')));
+ $('#session').innerHTML=reader&&sample?btn('logout','Exit sample','Exit sample','link'):(demo?'<span class="demo">Sample data</span>':btn('refresh','Refresh',icon('refresh'))+(reader&&remembered?btn('logout','Forget this device','Forget device','link'):btn('logout','Lock journal',icon('lock'))));
  $('#app').innerHTML=`<div class="title"><h1>${page==='Today'&&(reader||day!==today)?'Daily':page}</h1><div class="controls">
  ${btn('prev','Previous day',icon('left'),'',(reader||demo)&&day===dates[0])}<input aria-label="Journal date" type="date" value="${day}" max="${today}" min="${dates[0]||'1900-01-01'}">${btn('next','Next day',icon('right'),'',day===today)}</div></div>
  ${reader?'<p class="snapshot">Read only · '+(sample?'Sample data · Fictional records':'Updated '+esc(updated))+'</p>':''}<div class="grid">${layout()}</div>`;
@@ -289,8 +360,8 @@ document.addEventListener('click',async e=>{
  if(['weight','waist'].includes(action)){metric=action;siteChoice=null;render()}
  if(action.startsWith('range')){span=Number(action.slice(5));render()}
  if(action==='prev'||action==='next')load(shift(action==='prev'?-1:1));
- if(action==='logout')await lock();
+ if(action==='logout')await (reader?forget():lock());
  if(action==='refresh')await refresh();
 
 });
-lock();
+restore();

@@ -161,3 +161,7 @@ section{border-radius:5px}.grid>.chartcard .chart svg{height:150px}.head{margin-
 .login .try{padding:15px 0 0;border:none;border-top:1px solid var(--line);margin-top:20px;background:none}
 .try .link{font-size:16px}
 .login p[role]{margin-top:12px;color:var(--accent)}
+
+.login .trust{display:flex;align-items:center;gap:10px;cursor:pointer}
+.trust input{width:20px;height:20px;accent-color:var(--accent)}
+.trust+p{color:var(--sub);font-size:14px;line-height:1.5;margin-bottom:18px}
