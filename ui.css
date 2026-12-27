@@ -1,0 +1,9 @@
+:root{color-scheme:dark;background:#09090a;color:#f7f4ed;font:16px/1.5 "Avenir Next",Arial,sans-serif}
+body{margin:0;background:radial-gradient(ellipse at 50% 0,#301115,transparent 65%);min-height:100vh}
+header{padding:calc(24px + env(safe-area-inset-top)) 0 24px;border-bottom:4px double #642126}
+.logo{display:flex;align-items:center;justify-content:center;font-weight:800;letter-spacing:.19em;gap:12px;font-size:20px}
+.logo svg{width:56px;color:#ef2335}
+main{max-width:30rem;margin:20vh auto 0;padding:0 24px;text-align:center}
+.rule{height:5px;border-block:1px solid #70232c;background:linear-gradient(#ef2335,#ef2335) center / 40px 1px no-repeat}
+h1{letter-spacing:.07em;text-transform:uppercase;font-size:clamp(21px,6vw,32px)}
+p{color:#c9c7ce}
