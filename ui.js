@@ -552,7 +552,14 @@ function coach(full=false){
 }
 function recovery(){
  const s=current.selected.sleep, t=current.selected.training;
- return `<section>${head('observation','Recovery & training')}<div class="stats">${stat('Night sleep',duration(s.night_minutes))}${stat('Naps logged',num(s.nap_count))}${stat('Total sleep',s.sleep_hours==null?'—':duration(s.sleep_hours*60))}${stat('Sessions logged',num(t.sessions))}</div></section>`;
+ const nap=s.known_nap_minutes??s.nap_minutes;
+ const known=s.known_sleep_minutes??(s.night_minutes!=null||nap!=null?(s.night_minutes??0)+(nap??0):s.sleep_hours==null?null:s.sleep_hours*60);
+ const complete=s.complete_sleep_hours;
+ return `<section>${head('observation','Recovery & training')}<div class="stats">
+ ${stat('Night sleep',duration(s.night_minutes))}${stat('Known nap time',duration(nap))}
+ ${stat('Known sleep',duration(known))}${stat('Full day',complete==null?'—':duration(complete*60))}
+ ${stat('Naps logged',num(s.nap_count))}${stat('Sessions logged',num(t.sessions))}</div>
+ ${complete==null?'<p>Known sleep adds reported durations. A full day needs the night and a complete nap log.</p>':''}</section>`;
 }
 // Both views share a fixed drawing scale and neutral stance. Units are illustration coordinates.
 let figureView='front', clothed=true;
