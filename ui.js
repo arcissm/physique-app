@@ -193,11 +193,16 @@ function nutrition(){
  <div class="row foot"><span>${caption}</span><span>${partial?'* Partial totals':current.selected.nutrition.estimated_items+' estimated items'}</span></div>
  </section>`;
 }
+// Convert at the display boundary so dated readings and drawing controls stay metric.
+const cmPerInch=2.54;
+const displayValue=(value,unit)=>unit==='cm'?value/cmPerInch:value;
+const displayUnit=unit=>unit==='cm'?'in':unit;
+const reading=(value,unit)=>num(displayValue(value,unit))+' '+displayUnit(unit);
 function graph(){
- const rows=current.series.slice(-span), unit=metric==='weight'?'kg':'cm';
+ const rows=current.series.slice(-span), unit=metric==='weight'?'kg':'in';
  const sites=[...new Set(rows.flatMap(r=>r.measurements.filter(m=>m.kind===metric).map(m=>m.conditions.site||'unspecified')))];
  const site=sites.includes(siteChoice)?siteChoice:sites.at(-1);
- const points=rows.map(r=>{const vals=r.measurements.filter(m=>m.kind===metric&&(m.conditions.site||'unspecified')===site).map(m=>m.value);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null});
+ const points=rows.map(r=>{const vals=r.measurements.filter(m=>m.kind===metric&&(m.conditions.site||'unspecified')===site).map(m=>displayValue(m.value,m.unit));return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null});
  const valid=points.filter(v=>v!=null), last=valid.at(-1), diff=valid.length>1?last-valid[0]:null;
  const low=Math.floor((Math.min(...valid)-.1)*2)/2, high=Math.ceil((Math.max(...valid)+.1)*2)/2;
  const x=i=>6+365*i/(points.length-1),y=v=>12+128*(high-v)/(high-low);
@@ -227,7 +232,7 @@ function inspect(){
  const slider=$('#cursor');if(!slider)return;
  const rows=current.series.slice(-span);
  const show=i=>{const r=rows[i], points=r.measurements.filter(m=>m.kind===metric&&(!picker||(m.conditions.site||'unspecified')===picker.value));
- const label=short(r.date)+' · '+(points.map(m=>num(m.value)+' '+m.unit).join(', ')||'No entry');
+ const label=short(r.date)+' · '+(points.map(m=>reading(m.value,m.unit)).join(', ')||'No entry');
  slider.value=i;slider.setAttribute('aria-valuetext',label);$('output').textContent=label};
  slider.oninput=()=>show(+slider.value);
  slider.onpointermove=e=>{if(e.pointerType==='mouse')show(Math.round(Math.max(0,Math.min(1,(e.clientX-slider.getBoundingClientRect().left)/slider.clientWidth))*(span-1)))};
@@ -254,7 +259,7 @@ function journal(full=false){
  const list=current.selected.day.entries;
  const items=full?list.filter(e=>!isNote(e)):list.filter(e=>e.kind==='food');
  const lines=items.map(e=>{
-  const text=e.kind==='food'?num(e.nutrition?.calories_kcal)+' kcal':e.recovery?.sleep_minutes?duration(e.recovery.sleep_minutes):e.amount?num(e.amount)+' '+e.unit:'';
+  const text=e.kind==='food'?num(e.nutrition?.calories_kcal)+' kcal':e.recovery?.sleep_minutes?duration(e.recovery.sleep_minutes):e.amount?reading(e.amount,e.unit):'';
   return `<div class="line"><div class="data"><span class="badge ${e.kind}">${icon(e.kind)}</span><div><b>${esc(e.description)}</b><small>${esc(e.accuracy)} · ${esc(e.source)}</small></div></div><b class="amount">${text}</b></div>`
  }).join('');
  const action=full?(!reader&&!demo?btn('add','Add entry',icon('plus')+' Add','primary'):''):btn('Journal','Open journal','View journal '+icon('right'),'link');
@@ -276,11 +281,11 @@ const reasons={
 };
 function pace(label,row){
  const ready=row.status==='available';
- const rate=ready?row.per_week:0;
+ const rate=ready?displayValue(row.per_week,row.unit):0;
  const value=ready?(rate>0?'+':'')+rate.toFixed(2):'—';
  const context=ready?row.days+' days measured · '+short(row.first)+' – '+short(row.last):
    row.status==='multiple_series'?'Several sets of readings use different conditions.':'Waiting for comparable readings.';
- return `<div class="pace"><b>${label}</b><strong>${value} <small>${ready?esc(row.unit)+' / week':''}</small></strong><small>${context}</small></div>`;
+ return `<div class="pace"><b>${label}</b><strong>${value} <small>${ready?esc(displayUnit(row.unit))+' / week':''}</small></strong><small>${context}</small></div>`;
 }
 function coach(full=false){
  const r=current.review,e=r.evidence,cal=e.calibration;
@@ -419,7 +424,7 @@ function physiques(){
  const panel=(title,shape,id)=>`<figure><figcaption>${title}</figcaption>${portrait(shape,id,figureView)}</figure>`;
  const stats=[['waist','Abdomen','cm'],['hips','Hips','cm'],['weight','Weight','kg']].map(([k,label,unit])=>{
   const r=f.readings[k];
-  return r?`<div><small>${label}</small><b>${num(r.value)} ${unit}</b><small>${short(r.date)}</small></div>`:'';
+  return r?`<div><small>${label}</small><b>${reading(r.value,unit)}</b><small>${short(r.date)}</small></div>`:'';
  }).join('');
  return `<section class="wide physiques">${head('Body','Physique','<div class="seg">'+tabs+'</div>')}
  <div class="seg attire" role="group" aria-label="Clothing">${['Clothed','Unclothed'].map((label,i)=>`<button type="button" data-do="dress-${i}" aria-pressed="${clothed===!i}" class="${clothed===!i?'on':''}">${label}</button>`).join('')}</div>
@@ -431,9 +436,9 @@ function body(){
  const e=current.review.evidence.body;
  const entries=current.series.slice(-span).flatMap(r=>r.measurements.map(m=>({...m,date:r.date}))).reverse();
  return physiques()+graph()+`<section>${head('waist','Weekly change')}<small>Comparable readings over 28 days</small>
- ${['weight','waist'].map(k=>`<div class="line"><span>${k==='weight'?'Weight':'Abdomen'}<br><small>${esc(e[k].conditions?.site||e[k].status.replaceAll('_',' '))}</small></span><b>${e[k].per_week==null?'—':num(e[k].per_week)+' '+e[k].unit+' / wk'}</b></div>`).join('')}
+ ${['weight','waist'].map(k=>`<div class="line"><span>${k==='weight'?'Weight':'Abdomen'}<br><small>${esc(e[k].conditions?.site||e[k].status.replaceAll('_',' '))}</small></span><b>${e[k].per_week==null?'—':displayValue(e[k].per_week,e[k].unit).toFixed(2)+' '+displayUnit(e[k].unit)+' / wk'}</b></div>`).join('')}
  <p>The chart shows daily averages. Weekly rates use readings taken under matching conditions.</p></section>
- <section class="wide">${head('weight','Measurements')}<div>${entries.map(m=>`<div class="line"><span>${short(m.date)} · ${esc(m.conditions.site||m.kind)}</span><b>${num(m.value)} ${m.unit}</b></div>`).join('')||'<p>No readings yet.</p>'}</div></section>`
+ <section class="wide">${head('weight','Measurements')}<div>${entries.map(m=>`<div class="line"><span>${short(m.date)} · ${esc(m.conditions.site||m.kind)}</span><b>${reading(m.value,m.unit)}</b></div>`).join('')||'<p>No readings yet.</p>'}</div></section>`
 }
 function layout(){
  const stack=content=>'<div class="stack">'+content+'</div>';
