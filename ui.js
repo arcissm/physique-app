@@ -248,6 +248,12 @@ function thread(note){
 }
 function margins(){
  const notes=current.selected.day.entries.filter(isNote).reverse();
+ for(const t of current.selected.answers?.threads||[]){
+   const index=notes.findIndex(n=>t.events.includes(n.id)&&!n.asides?.length);
+   const response={description:t.words.join(' '),asides:t.lines};
+   if(index<0)notes.unshift(response);
+   else notes[index]={...notes[index],asides:t.lines};
+ }
  return `<section class="margins">${head('Journal','In the margins',reader?'':btn('note','Add note',icon('plus')+' Note','link'))}
  ${demo?'<small>Sample journal · New notes last until reload.</small>':''}
  ${notes.length?thread(notes[0]):'<p>No notes today. A rare moment of peace.</p>'}
@@ -293,13 +299,15 @@ function coach(full=false){
  const messages=r.findings.map(f=>`<h3>${esc(f.message)}</h3><p>${esc(f.limitation)}</p>`);
  const first=messages[0]||'<h3>No clear change to flag yet.</h3><p>The review compares weight, waist and training across four weeks.</p>';
  if(!full)return `<section class="coach">${head('Coach','Coach',btn('Coach','Review evidence','See evidence '+icon('right'),'link'))}${first}</section>`;
+ const advice=current.selected.answers?.coach;
+ const assessment=advice?`<section class="wide">${head('Coach','Coach review')}<p>${esc(advice.assessment)}</p><h3>Recommendation</h3><p>${esc(advice.recommendation)}</p><small>Confidence · ${esc(advice.confidence)}</small></section>`:'';
  const periods=short(r.start)+' – '+short(shift(-14))+' vs '+short(r.split)+' – '+short(r.end);
  const comparison=(label,a,b)=>`<div class="compare"><span>${label}</span><span>${a}</span><span aria-hidden="true">→</span><b>${b}</b></div>`;
  const dates=`<small>${periods}</small>`;
  const coverage=e.intake.usable_days;
  const liftRows=e.lifts.map(l=>comparison(esc(l.name)+' × '+l.reps,num(l.previous_kg)+' kg',num(l.current_kg)+' kg')).join('');
  const nights=e.sleep.map(s=>s.night_minutes);
- return `<section class="wide verdict">
+ return assessment+`<section class="wide verdict">
  <div class="row"><b>${status[r.decision]}</b><small>${short(r.start)} – ${short(r.end)} · 28 days</small></div>
  ${first}
  <div class="rates">${pace('Waist',e.body.waist)}${pace('Weight',e.body.weight)}</div>
@@ -435,10 +443,12 @@ function physiques(){
 function body(){
  const e=current.review.evidence.body;
  const entries=current.series.slice(-span).flatMap(r=>r.measurements.map(m=>({...m,date:r.date}))).reverse();
+ const readings=Object.values(current.selected.answers?.measurements||{});
+ const extra=readings.map(r=>`<div class="line"><span>${r.form==='fast'?'Fasting':'Hips'}</span><b>${num(r.value)} ${esc(r.unit)}</b></div>`).join('');
  return physiques()+graph()+`<section>${head('waist','Weekly change')}<small>Comparable readings over 28 days</small>
  ${['weight','waist'].map(k=>`<div class="line"><span>${k==='weight'?'Weight':'Abdomen'}<br><small>${esc(e[k].conditions?.site||e[k].status.replaceAll('_',' '))}</small></span><b>${e[k].per_week==null?'—':displayValue(e[k].per_week,e[k].unit).toFixed(2)+' '+displayUnit(e[k].unit)+' / wk'}</b></div>`).join('')}
  <p>The chart shows daily averages. Weekly rates use readings taken under matching conditions.</p></section>
- <section class="wide">${head('weight','Measurements')}<div>${entries.map(m=>`<div class="line"><span>${short(m.date)} · ${esc(m.conditions.site||m.kind)}</span><b>${reading(m.value,m.unit)}</b></div>`).join('')||'<p>No readings yet.</p>'}</div></section>`
+ <section class="wide">${head('weight','Measurements')}<div>${extra}${entries.map(m=>`<div class="line"><span>${short(m.date)} · ${esc(m.conditions.site||m.kind)}</span><b>${reading(m.value,m.unit)}</b></div>`).join('')||(extra?'':'<p>No readings yet.</p>')}</div></section>`
 }
 function layout(){
  const stack=content=>'<div class="stack">'+content+'</div>';
