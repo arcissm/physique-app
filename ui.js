@@ -398,6 +398,23 @@ function pace(label,row){
    row.status==='multiple_series'?'Several sets of readings use different conditions.':'Waiting for comparable readings.';
  return `<div class="pace"><b>${label}</b><strong>${value} <small>${ready?esc(displayUnit(row.unit))+' / week':''}</small></strong><small>${context}</small></div>`;
 }
+function compositionPanel(c){
+ if(!c)return '';
+ const m=c.model;
+ const range=(pair,unit)=>num(pair[0])+'–'+num(pair[1])+unit;
+ return `<section class="report">${head('Body','Body composition')}
+ ${c.ratio!=null?`<div class="row"><b>Waist / height</b><strong>${c.ratio.toFixed(3)}</strong></div>
+ <small>${short(c.waist_date)} · ${esc(c.site)}</small>
+ ${c.ratio_change!=null?'<p>First to last week, median ratio change '+(c.ratio_change>0?'+':'')+c.ratio_change.toFixed(3)+'</p>':''}`:''}
+ ${c.possible_recomposition?'<p>Waist down, weight steady and matched lifts holding. This pattern is consistent with recomposition, but cannot confirm muscle gain.</p>':''}
+ ${m?`<h3>Body fat · low confidence</h3>
+ <div class="row"><strong>${range(m.fat_percent,'%')}</strong><small>${m.weight_days} weigh-in day(s) · through ${short(m.weight_date)}</small></div>
+ <p>Based on BMI and age. This estimate can miss changes in muscle and fat at the same weight.</p>
+ <details><summary>Model and mass estimates</summary>
+ <p>Estimated fat mass ${range(m.fat_kg,' kg')}<br>Fat-free mass ${range(m.lean_kg,' kg')} (includes water and bone)</p>
+ <p>The Deurenberg adult formula uses the last week’s median weight, height, approximate age and the profile equation setting. The range spans one study error either way. Your actual value may fall outside it. Photos and waist measurements stay separate.</p></details>`:''}
+ </section>`;
+}
 function coach(full=false){
  const r=current.review,e=r.evidence,cal=e.calibration;
  const status={observe:'Keep observing',review:'Review changes',hold:'Hold steady',compare:'Compare intake'};
@@ -425,8 +442,13 @@ function coach(full=false){
  <section class="report">${head('food','Calories')}
  <div class="stats">${stat('Daily average',num(e.intake.mean_kcal))}${stat('Est. maintenance',num(cal.maintenance_kcal))}</div>
  <p>Both are in kcal per day. Maintenance is the intake that would keep weight roughly stable.</p>
+ ${e.loss_scenario?`<h3>During weight loss · low confidence</h3>
+ <strong>${num(e.loss_scenario.low)}–${num(e.loss_scenario.high)} kcal/day</strong>
+ <p>Possible daily expenditure over these four weeks at a loss of ${e.loss_scenario.weekly_loss_kg} kg/week. Your calorie target stays unchanged.</p>
+ <details><summary>How this range works</summary><p>We add two scenarios for energy lost with weight (4,858 and 7,700 kcal/kg) to the low and high food estimates. Fluid shifts and missed food can put actual expenditure outside this range.</p></details>`:''}
  ${cal.maintenance_kcal==null?'<h3>Why there’s no estimate yet</h3><ul>'+cal.reasons.map(k=>'<li>'+esc(reasons[k]||'More comparable records are needed.')+'</li>').join('')+'</ul>':'<p>Weight, waist and logged training were steady enough to use average intake as a provisional estimate.</p>'}
  </section>
+ ${compositionPanel(e.composition)}
  <section class="report">${head('exercise','Training & strength')}${dates}
  ${comparison('Training days',...e.training.map(t=>t.logged_days))}
  ${comparison('Fatigue / 10',...e.fatigue.map(t=>num(t.average)))}
