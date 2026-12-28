@@ -415,6 +415,39 @@ function compositionPanel(c){
  <p>The Deurenberg adult formula uses the last week’s median weight, height, approximate age and the profile equation setting. The range spans one study error either way. Your actual value may fall outside it. Photos and waist measurements stay separate.</p></details>`:''}
  </section>`;
 }
+function recommendations(rows){
+ const states={proposed:'Proposed',accept:'Accepted · awaiting start',start:'In progress',
+  due:'Ready to review',review:'Reviewed',decline:'Declined',supersede:'Replaced'};
+ const labels={waist_cm:['Waist','in'],weight_kg:['Weight','kg'],sleep_hours:['Total sleep','h'],fatigue:['Fatigue','/ 10']};
+ const heading=head('Coach','Recommendation history');
+ if(!rows?.length)return `<section class="wide report">${heading}<p>No tracked changes yet. When you and Coach agree to try a change, its start date and results will appear here.</p></section>`;
+ const cards=rows.map(p=>{
+  const [metric,unit]=labels[p.metric];
+  const amount=v=>(p.metric==='waist_cm'?v/2.54:v).toLocaleString('en-US',{maximumFractionDigits:3})+' '+unit;
+  const outcome=o=>{
+   const verdict={goal_met:'Goal met',goal_not_met:'Goal missed',inconclusive:'Inconclusive'}[o.status];
+   const values=o.status==='inconclusive'?(o.reason==='different_measurement_conditions'?'Measurement conditions differ.':'Fewer than three recorded days in one or both periods.'):
+    amount(o.before)+' → '+amount(o.after);
+   return `<p><b>${verdict}</b> · ${values}</p><small>Days measured before and after · ${o.days.join(' / ')}</small>`;
+  };
+  return `<article class="trial">
+   <div class="row"><b>${states[p.state]}</b><small>${short(p.proposed_on)}</small></div>
+   <h3>${esc(p.change)}</h3>
+   <p>${metric} · ${p.direction==='increase'?'increase':'decrease'} of at least ${amount(p.minimum_change)} over ${p.window_days} days</p>
+   ${p.state==='start'?`<div class="meter"><i style="width:${100*p.elapsed/p.window_days}%"></i></div><small>Day ${p.elapsed} of ${p.window_days} · Review ${short(p.due)}</small>`:''}
+   ${p.result?(p.original_result?'<h3>Updated after a correction</h3>':'')+outcome(p.result):''}
+   ${p.next_review?'<p>'+esc(p.next_review)+'</p>':''}
+   <details><summary>Reason and timeline</summary><p>${esc(p.rationale)}</p>
+   <p>Proposed · ${esc(p.proposed_on)}${p.milestones.map(m=>'<br>'+({accept:'Accepted',start:'Started',decline:'Declined',review:'Reviewed',supersede:'Replaced'})[m.action]+' · '+esc(m.on)).join('')}</p>
+   ${p.original_result?'<h3>Original review</h3>'+outcome(p.original_result):''}
+   ${p.result?'<p>Compares daily averages in equal periods before and from the start date. Other changes may also explain the result.</p>':''}</details>
+  </article>`;
+ });
+ const split=rows.findIndex(p=>['review','decline','supersede'].includes(p.state));
+ const keep=split<0?cards.length:Math.max(1,split);
+ return '<section class="wide report">'+heading+cards.slice(0,keep).join('')+
+  (keep<cards.length?'<details><summary>Earlier changes ('+(cards.length-keep)+')</summary>'+cards.slice(keep).join('')+'</details>':'')+'</section>';
+}
 function coach(full=false){
  const r=current.review,e=r.evidence,cal=e.calibration;
  const status={observe:'Keep observing',review:'Review changes',hold:'Hold steady',compare:'Compare intake'};
@@ -448,6 +481,7 @@ function coach(full=false){
  <details><summary>How this range works</summary><p>We add two scenarios for energy lost with weight (4,858 and 7,700 kcal/kg) to the low and high food estimates. Fluid shifts and missed food can put actual expenditure outside this range.</p></details>`:''}
  ${cal.maintenance_kcal==null?'<h3>Why there’s no estimate yet</h3><ul>'+cal.reasons.map(k=>'<li>'+esc(reasons[k]||'More comparable records are needed.')+'</li>').join('')+'</ul>':'<p>Weight, waist and logged training were steady enough to use average intake as a provisional estimate.</p>'}
  </section>
+ ${recommendations(current.recommendations)}
  ${compositionPanel(e.composition)}
  <section class="report">${head('exercise','Training & strength')}${dates}
  ${comparison('Training days',...e.training.map(t=>t.logged_days))}

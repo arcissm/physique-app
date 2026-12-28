@@ -184,3 +184,8 @@ section{border-radius:5px}.grid>.chartcard .chart svg{height:150px}.head{margin-
 .energy-key i{width:8px;height:8px;border-radius:50%}
 .energy-key b{color:var(--ink)}
 @media(max-width:500px){.energy-key{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 15px}.energy-key b{margin-left:auto}}
+.trial{overflow-wrap:anywhere;padding-top:16px}
+.trial+.trial{margin-top:16px;border-top:1px solid var(--line)}
+.trial .row b{color:var(--accent)}
+.trial .meter{margin:12px 0 6px}
+.trial details{margin-top:12px}
