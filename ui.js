@@ -448,6 +448,57 @@ function recommendations(rows){
  return '<section class="wide report">'+heading+cards.slice(0,keep).join('')+
   (keep<cards.length?'<details><summary>Earlier changes ('+(cards.length-keep)+')</summary>'+cards.slice(keep).join('')+'</details>':'')+'</section>';
 }
+function patternPanel(e){
+ const p=e.patterns;
+ if(!p)return '';
+ const ready=[],waiting=[];
+ function pair(title,row,left,right,format){
+  const [a,b]=row.counts;
+  if(!row.averages){
+   waiting.push(`<li>${title} · ${left} (${a}), ${right} (${b})</li>`);
+   return;
+  }
+  const [x,y]=row.averages;
+  ready.push(`<article><h3>${title}</h3><div class="stats">
+   ${stat(left+' · '+a+' days',format(x))}${stat(right+' · '+b+' days',format(y))}</div></article>`);
+ }
+ const sleepPair=(title,row,format)=>{
+  const cut=row.split==null?'median':duration(Math.round(row.split));
+  pair(title,row,'Below '+cut,'At least '+cut,format);
+ };
+ pair('Average intake',p.weekend,'Weekday','Weekend',x=>num(Math.round(x))+' kcal');
+ pair('Sleep the following night',p.drinks,'No alcohol','Alcohol',x=>duration(Math.round(x)));
+ sleepPair('Fatigue by night sleep',p.sleep_fatigue,x=>num(x)+' / 10');
+ const size=p.food_naps.split==null?'median':num(p.food_naps.split)+' kcal';
+ pair('Days with naps by largest food entry',p.food_naps,'Below '+size,'At least '+size,x=>num(x)+'%');
+ for(const lift of p.lifts)sleepPair(esc(lift.name)+' × '+lift.reps+' by night sleep',lift,x=>num(x)+' kg');
+ const contexts=Object.entries(p.nap_contexts).map(([name,c])=>{
+  function score(k,label){
+   const {yes,no}=c[k];
+   return yes+no?'<li>'+label+' · '+yes+' of '+(yes+no)+' rated naps</li>':'';
+  }
+  const ratings=score('ready_to_resume','Ready to resume')+score('refreshed','Refreshed')+score('task_easier','Task felt easier');
+  const fatigue=c.fatigue==null?'':'<p>Same-day fatigue averaged '+num(c.fatigue)+' / 10 across '+c.fatigue_days+' rated days.</p>';
+  return `<h3>${esc(name)} · ${c.naps} nap${c.naps===1?'':'s'}</h3>${ratings?'<ul>'+ratings+'</ul>':'<small>No outcomes reported.</small>'}${fatigue}`;
+ }).join('');
+ const [a,b]=p.blocks;
+ const line=(title,values)=>`<div class="compare"><span>${title}</span><span>${values[0]}</span>→<b>${values[1]}</b></div>`;
+ const training=a.waist_days?line('Waist (in/week)',p.blocks.map(v=>(v.waist_cm_week/2.54).toFixed(2)))+
+  line('Waist readings (days)',[a.waist_days,b.waist_days])+line('Logged training days',[a.training_days,b.training_days]):'';
+ const protein=a.protein_g!=null&&b.protein_g!=null&&e.lifts.length?line('Average protein',p.blocks.map(v=>num(v.protein_g)+' g'))+line('Protein days',[a.protein_days,b.protein_days])+
+  e.lifts.map(l=>line(esc(l.name)+' × '+l.reps,[num(l.previous_kg)+' kg',num(l.current_kg)+' kg'])).join(''):'';
+ return `<section class="wide report patterns">${head('Body','Patterns')}
+ <small>Last 28 days · ${short(shift(-27))} – ${short(day)}</small>
+ ${ready.join('')}
+ ${training||protein?'<h3>First 14 days → last 14 days</h3>'+training+protein:''}
+ ${contexts?'<details open><summary>How you felt after naps</summary>'+contexts+'</details>':''}
+ ${!ready.length&&!training&&!protein?'<p>Waiting for enough comparable days.</p>':''}
+ ${waiting.length?'<details><summary>Still gathering data ('+waiting.length+')</summary><p>Each group needs at least three days with both observations.</p><ul>'+waiting.join('')+'</ul></details>':''}
+ <details><summary>How to read these comparisons</summary>
+ <p>These are associations. Other factors can explain a difference. We use complete food logs and skip missing values. Alcohol is paired with sleep on the next wake date. A zero requires alcohol recorded for every item.</p>
+ <p>Sleep and food groups split at the median for paired days. Naps require a reported nap or an explicit no. The largest entry may be a single item. Its timing relative to a nap is unknown.</p>
+ <p>Training counts logged days. Waist trends need matching conditions. Protein averages need seven days per half and matching lifts. Lift comparisons use the same exercise and repetitions.</p></details></section>`;
+}
 function coach(full=false){
  const r=current.review,e=r.evidence,cal=e.calibration;
  const status={observe:'Keep observing',review:'Review changes',hold:'Hold steady',compare:'Compare intake'};
@@ -483,6 +534,7 @@ function coach(full=false){
  </section>
  ${recommendations(current.recommendations)}
  ${compositionPanel(e.composition)}
+ ${patternPanel(e)}
  <section class="report">${head('exercise','Training & strength')}${dates}
  ${comparison('Training days',...e.training.map(t=>t.logged_days))}
  ${comparison('Fatigue / 10',...e.fatigue.map(t=>num(t.average)))}

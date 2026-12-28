@@ -189,3 +189,8 @@ section{border-radius:5px}.grid>.chartcard .chart svg{height:150px}.head{margin-
 .trial .row b{color:var(--accent)}
 .trial .meter{margin:12px 0 6px}
 .trial details{margin-top:12px}
+.patterns{overflow-wrap:anywhere}
+.patterns details{margin-top:16px}
+.patterns .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.patterns .stat strong{font-size:clamp(17px,4.7vw,24px)}
+.patterns article{margin:16px 0}
