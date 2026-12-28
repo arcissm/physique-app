@@ -177,3 +177,4 @@ section{border-radius:5px}.grid>.chartcard .chart svg{height:150px}.head{margin-
 .readings b{display:block;font-size:clamp(14px,3.8vw,20px)}
 .physiques p{text-align:center;font-size:13px;margin:5px auto;max-width:520px}
 @media(max-width:500px){.physiques{padding:12px}.physiques .head{gap:4px}.physiques h2{font-size:16px}}
+.attire{margin:0 auto 6px;max-width:390px}.attire button{flex:1;min-height:44px}.pair svg{max-height:620px}

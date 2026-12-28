@@ -329,74 +329,89 @@ function recovery(){
  return `<section>${head('observation','Recovery & training')}<div class="stats">${stat('Night sleep',duration(s.night_minutes))}${stat('Naps logged',num(s.nap_count))}${stat('Total sleep',s.sleep_hours==null?'—':duration(s.sleep_hours*60))}${stat('Sessions logged',num(t.sessions))}</div></section>`;
 }
 // Both views share a fixed drawing scale and neutral stance. Units are illustration coordinates.
-let figureView='front';
+let figureView='front', clothed=true;
 function portrait(shape,id,view){
  const {shoulders:s,chest:c,arms:a,definition:d,projection:p,waist:w,hips:h}=shape;
- const line=(curve,width=1.15,opacity=.85)=>`<path d="${curve}" stroke-width="${width}" opacity="${opacity}"/>`;
- const edge=curve=>line(curve,1.95,1);
- const detail=curve=>d<.08?'':line(curve,1.12,.92*d);
+ const line=(curve,width=1.65,opacity=1)=>`<path d="${curve}" stroke-width="${width}" opacity="${opacity}"/>`;
+ const edge=curve=>line(curve,2.7);
+ const detail=curve=>d<.08?'':line(curve,1.7,d);
  const mirror=part=>part+`<g transform="scale(-1 1)">${part}</g>`;
  function front(){
-  // Landmarks on one half of the torso, from the collar to the iliac crest.
-  const neck=15+4*s, cap=68+18*s, bicep=68+22*a, pit=45+10*c;
-  const hollow=30+22*w, belly=31+24*w+8*p, hip=37+16*h;
-  const elbow=71+9*a, inner=54+7*s-5*a;
-  const outline=edge(`M${neck} 9 Q${neck} 21 ${neck+8} 24
-   C${neck+20} 30 ${cap-18} 30 ${cap-10} 37
-   Q${cap+2} 45 ${cap} 64
-   C${cap} 75 ${bicep+7} 85 ${elbow} 113
-   C${elbow-1} 124 ${elbow+10} 131 ${elbow+8} 152 Q${elbow+7} 167 79 193
-   M64 193 C63 170 ${inner-2} 154 ${inner+1} 132
-   C${inner+3} 116 ${pit-3*a} 110 ${pit} 74
-   M${pit} 74 C${pit+1} 97 ${hollow} 100 ${hollow} 122
-   C${hollow} 139 ${belly} 149 ${belly} 160
-   C${belly} 169 ${hip-3+5*p} 172 ${hip} 178 Q${hip*.55} 187 0 188`);
-  const chest=line(`M5 39 Q20 34 30 35 T${cap-15} 39
-   M${pit-7} 41 Q${pit-1} 47 ${pit} 62
-   M${pit} 66 C${pit-4} ${80+10*c} 10 ${92+6*c} 3 ${79+3*c}`,1.36,.86)
-   +line(`M${pit-18} 75 q2.5 2 5 0 M${neck-3} 19 Q13 27 8 32`,1,.64)
-   +line(`M${cap-4} 62 Q${pit+8} 58 ${pit+2} 80 M${pit+5} 82 Q${pit+2} 102 ${inner+5} 117
-    M${inner+7} 124 Q${elbow-3} 129 ${elbow} 158`,1.18,.35+.62*a);
-  const abdomen=detail(`M${pit-7} 86 Q${pit-13} 89 25 101
-   M${pit-20} 103 Q29 106 25 112 M${hollow-2} 123 Q24 142 27 154
-   M${belly-1} 153 C${belly-4} 166 15 173 10 185
-   M4 95 Q16 90 21 97 Q24 101 20 107 M18 108 Q9 106 4 109
-   M21 112 Q23 120 19 124 M17 126 Q10 123 4 127
-   M20 130 Q20 139 17 142 M14 144 Q9 141 5 143 M16 148 Q16 158 9 165`)
-   +line(`M${belly-4} 151 Q${belly-2} 164 ${hip-11} 170 M${hip-18} 172 Q19 176 9 177`,1.1,p*.68);
-  return mirror(outline+chest+abdomen)+line('M-2 148q2 -2 4 0q0 4 -2 4',1.35)+
-   line('M0 51V75 M0 95Q-1 118 0 139',1,.74*d);
+  const shoulder=85+15*s, armpit=56+5*c, arm=12+10*a;
+  const waist=46+31*w, belly=49+22*w+5*p, hip=58+12*h;
+  const head=edge('M0 59 C18 59 31 71 26 101 Q34 91 30 109 Q29 116 25 115 Q23 130 8 137 Q4 138 0 138 M23 122 L23 148')
+   +line('M0 73 Q25 68 25 85 M27 104 L25 110 M23 148 Q22 160 11 166 M0 147 Q11 147 17 137',1.7,p);
+  const body=edge(`M23 148 Q43 158 ${shoulder-32} 170
+   C${shoulder-6} 174 ${shoulder+4} 196 ${shoulder} 224
+   C${shoulder+9} 250 ${shoulder+3+arm*.3} 260 ${shoulder+9} 274
+   C${shoulder+20+arm*.35} 310 100 346 106 374
+   L108 403 L102 421 Q88 433 82 429 Q79 427 91 418 L93 402
+   Q89 401 89 412 Q83 419 81 411 Q80 393 90 377
+   C91 344 ${shoulder-arm-5} 336 ${shoulder-arm} 283
+   Q${shoulder-arm-10} 274 ${armpit} 225
+   C${armpit-2} 241 ${waist-3} 262 ${waist-3} 279
+   C${waist-3} 296 ${belly+5} 307 ${hip-2} 337`)
+   +line(`M${armpit+2} 207 C${armpit+12} 242 37 ${252+9*c} 3 ${232-7*c}
+    M41 230 a2.5 1.6 0 1 0 5 0 a2.5 1.6 0 1 0 -5 0
+    M${shoulder-arm} 283 q6 5 10 -5 M91 418 l-7 6 M99 403 l-4 16 -11 8 M104 405 l-5 15
+    M${belly-3} 329 Q${belly-9} 340 38 345`)
+   +detail(`M4 179 Q13 170 40 171 M2 172 L15 142
+    M0 207 V225 M${shoulder-28} 170 C${shoulder-52} 175 ${armpit+16} 201 ${armpit} 223
+    M${armpit+3} 220 Q76 221 82 235 M${shoulder-3} 222 q-9 26 -3 43
+    M${shoulder-arm} 283 q12 18 3 48 M${armpit-3} 244 L45 269
+    M48 257 l-7 15 M46 276 L39 287 M1 238 V250 M2 258 V291
+    M3 248 C13 247 26 260 33 249 M4 270 Q31 278 32 264
+    M3 292 Q25 300 31 282 M34 282 L22 329 M${hip-3} 315 Q38 318 26 341`);
+  const legs=edge(`M67 ${clothed?475:469} Q58 506 61 523 C84 572 60 590 61 650 M13 ${clothed?478:469} C16 512 28 513 26 537 Q23 572 32 588 Q43 620 41 651`)
+   +line('M16 494 Q28 520 40 500 M49 501 Q61 510 48 516 M55 518 Q49 541 34 523 M38 555 L45 594')
+   +detail('M60 485 Q52 498 53 535 M32 537 Q43 557 46 603');
+  const shoes=edge('M40 653 Q50 630 62 649 L74 679 Q87 701 67 699 L49 699 Q32 700 40 653 Z')
+   +line('M40 657 Q52 646 66 656 M42 662 Q54 654 67 662 M43 667 Q55 659 69 667 M45 673 Q56 666 70 673 M43 681 Q57 673 74 680 M39 688 Q51 699 57 690 Q73 698 78 690');
+  const bare=edge('M61 650 Q65 666 77 680 Q83 689 74 690 Q68 696 59 695 Q41 702 42 689 L41 651')
+   +line('M55 696 l-2 -9 M63 694 l-3 -8 M70 692 l-4 -7 M45 658 Q51 665 60 658');
+  const lower=clothed?edge(`M0 356 Q33 356 ${hip-2} 337 L${hip} 348 Q73 369 75 472 Q42 488 8 476 L0 418 M0 364 Q32 365 ${hip} 348`)+shoes:
+   edge(`M${hip-2} 337 C${hip+13} 372 78 427 67 469 M0 400 C6 405 9 451 13 469`)
+   +line(`M${hip-7} 350 Q32 365 15 387 M59 398 Q62 426 51 454`)
+   +detail('M13 398 Q34 426 29 474 M48 390 Q42 437 37 455')+bare;
+  return mirror(head+body+lower+legs)+line('M-3 317 a3 2 0 1 0 6 0 a3 2 0 1 0 -6 0');
  }
  function side(){
-  // Open arm position leaves the lower back and abdominal contour visible.
-  const chest=29+17*c, rib=25+5*c+5*p, belly=23+17*w+17*p;
-  const back=25+10*s, flank=22+12*w+6*p, hip=25+15*h;
-  const cap=26+9*s, arm=16+11*a;
-  // Meet the inside arm curve at its cubic midpoint to avoid crossing lines.
-  const joinX=(3*arm-165)/8;
-  return edge(`M12 9 Q10 23 19 30 C${chest-6} 41 ${chest+1} 62 ${chest} 75
-   C${chest} 83 ${rib} 86 ${rib} 96
-   C${rib+2*p} 112 ${belly} 127 ${belly} 149
-   Q${belly} 163 ${belly-5*p} 180
-   Q3 190 ${-hip} 177 Q${-flank-3} 175 ${-flank} 159
-   C${-flank+13} 137 ${-back+7} 120 ${joinX} 96.375
-   M-15 9 Q-15 21 -25 32 Q${-cap-9} 43 ${-cap-7} 60`)
-   +edge(`M${-cap-7} 60 C${-cap-11} 76 ${-arm-29} 97 -54 114
-    Q-65 129 -67 148 L-74 192
-    M-59 192 Q-50 166 -41 146 Q-36 135 -34 122
-    C-23 104 ${arm-22} 87 4 70`)
-   +line(`M-25 33 Q3 25 6 56 Q4 75 -17 76 M-19 79 Q-21 96 -38 114
-    M-38 120 Q-55 140 -56 159`,1.24,.55+.42*a)
-   +line(`M4 69 Q10 91 ${chest-4} 82 M${chest-4} 75 l3 1`,1.35)
-   +line(`M${belly-1} 147 l-2 2 2 1 M${belly-8} 165 Q19 180 3 172
-    M${-flank+4} 157 Q-20 147 -7 160`,1.15,.84*p)
-   +detail(`M4 87 Q10 95 21 96 M-3 98 Q4 105 14 106 M-6 109 Q0 115 12 118
-    M${rib-4} 108 q-6 -2 -11 1 M${belly-2} 126 q-8 -3 -13 1
-    M${belly-3} 143 q-7 -3 -12 0 M-19 147 Q-4 153 ${belly-13} 178
-    M-12 116 Q-4 124 -4 144`);
+  const chest=38+10*c, back=-42-17*s, belly=23+36*w+32*p, hip=34+19*h;
+  const reach=12+27*a, elbow=7+19*a;
+  const head=edge('M-23 123 C-62 60 28 41 34 85 L37 96 Q35 100 42 109 Q44 115 37 115 L38 122 L36 125 Q40 142 23 138 Q13 153 18 171 M-23 123 Q-20 139 -29 150')
+   +line('M31 77 Q8 70 12 88 L5 100 L0 101 C-5 88 -18 102 -6 114 Q-3 117 0 115 M-23 123 Q-16 120 -12 111 M23 138 Q6 132 2 123')
+   +line('M23 138 Q18 157 2 132',2,p)+detail('M-13 145 L7 171 M-1 124 L10 162');
+  const torso=edge(`M-29 150 Q${back-12} 192 ${back} 224 Q${back+2} 236 -43 254
+   M-39 288 C-40 304 ${-hip-10} 321 ${-hip} 338
+   M18 171 C30 189 ${chest+15} 211 ${chest} 234
+   C${chest+6} 255 ${belly+19} 311 ${hip+3} 354`)
+   +line(`M${chest} 234 Q${chest-13} 244 ${reach-2} 233 M${chest-9} 227 a2 1.5 0 1 0 4 0 a2 1.5 0 1 0 -4 0`)
+   +detail(`M${chest+4} 247 Q${chest} 259 21 250 M${belly+8} 269 Q26 279 22 266
+    M${belly+9} 292 Q30 302 23 290 M20 312 Q33 313 ${hip-4} 337 M${reach-3} 191 Q${reach+3} 205 ${reach-4} 216`);
+  const arm=edge(`M-21 168 C${reach-8} 160 ${reach+9} 207 ${reach-13} 229
+    Q${reach-18} 262 ${-19+elbow} 281 C${-9+elbow} 302 0 338 22 381
+    Q35 399 30 419 Q26 434 20 430 Q14 437 11 430 Q4 434 6 425 Q-1 429 2 417 Q-3 399 -1 381
+    Q-32 327 -34 295 C-39 288 -43 263 -44 248 Q${-47-10*a} 220 ${-44-4*a} 208`)
+   +line('M-27 276 q0 12 7 21 M6 425 l3 -16 M11 430 q7 -7 5 -24 M20 430 q7 -11 4 -24')
+   +detail('M-48 209 Q-47 168 -21 168 M-44 208 Q-13 220 -13 246 M-43 234 Q-27 246 -35 271 M-33 285 Q-9 304 -8 328 M-27 296 Q-24 324 -14 350');
+  const legs=edge('M-41 473 Q-39 485 -36 505 C-35 524 -61 549 -47 587 Q-40 614 -41 655 M16 479 Q13 496 10 510 C-19 550 2 548 -9 601 Q-14 633 -10 646')
+   +line('M12 489 L-6 506 M-7 509 L-5 531 M-31 499 Q-27 515 -31 524')
+   +detail('M-13 538 C-10 578 -29 573 -31 612 M-46 570 Q-44 586 -37 590');
+  const lower=clothed?edge(`M${-hip} 338 L${-hip-3} 346 Q-74 377 -46 421 L-45 474 L-18 473 L26 481 Q51 384 ${hip+3} 354
+    M${-hip} 338 L-25 342 M12 345 L${hip+3} 354 M${-hip-3} 346 L-21 352 M16 354 L${hip+4} 363`)
+   +line('M-18 473 L-11 390 M-46 421 l6 -13')
+   +edge('M-41 655 Q-31 676 -10 646 Q-5 638 0 655 Q20 673 47 676 C67 684 35 706 -13 696 Q-57 701 -50 682 L-45 657 Z')
+   +line('M-49 682 Q-33 690 -21 685 Q38 700 52 683 M-46 665 L-26 678 Q-8 657 1 661 M-2 654 l-5 8 M5 659 l-5 8 M12 664 l-5 8 M21 668 l-5 8 M29 672 l-5 8'):
+   edge(`M${-hip} 338 C${-hip-31} 401 -40 399 -41 473 M${hip+3} 354 C${hip-7} 370 33 438 16 479
+    M-41 655 Q-57 692 -34 692 L43 692 Q58 689 43 682 Q1 672 -10 646`)
+   +line('M-47 406 Q-35 410 -23 403 M21 395 Q28 414 16 448 M-10 655 Q-21 659 -15 669 M34 680 l-3 8')
+   +detail('M-31 411 Q-26 438 -28 458 M8 411 Q11 449 4 471');
+  return head+torso+arm+legs+lower;
  }
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-104 0 208 206" fill="none" stroke="#ff414e" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${id==='goal'?'Goal':'Recorded'} build, ${view} view">${view==='front'?front():side()}</svg>`;
+ const title=id==='goal'?'Goal':'Recorded';
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-133 39 266 678" fill="none" stroke="#ff414e" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${title} ${clothed?'clothed':'unclothed'} build, ${view} view">${view==='front'?front():side()}</svg>`;
 }
+
 function physiques(){
  const f=current.figures;
  if(!f)return '';
@@ -407,6 +422,7 @@ function physiques(){
   return r?`<div><small>${label}</small><b>${num(r.value)} ${unit}</b><small>${short(r.date)}</small></div>`:'';
  }).join('');
  return `<section class="wide physiques">${head('Body','Physique','<div class="seg">'+tabs+'</div>')}
+ <div class="seg attire" role="group" aria-label="Clothing">${['Clothed','Unclothed'].map((label,i)=>`<button type="button" data-do="dress-${i}" aria-pressed="${clothed===!i}" class="${clothed===!i?'on':''}">${label}</button>`).join('')}</div>
  <div class="pair">${panel(day===today?'Current':'As of '+short(day),f.shape,'recorded')}${panel('Goal',f.goal,'goal')}</div>
  <div class="readings">${stats}</div>
  <p>Illustration based on ${short(f.study)} proportions and the latest measurements through ${short(day)}. The goal stays fixed.</p></section>`;
@@ -442,6 +458,7 @@ document.addEventListener('click',async e=>{
  if(['Today','Body','Journal','Coach'].includes(action)){page=action;render();scrollTo(0,0)}
  if(['weight','waist'].includes(action)){metric=action;siteChoice=null;render()}
  if(action.startsWith('range')){span=Number(action.slice(5));render()}
+ if(action==='dress-0'||action==='dress-1'){clothed=action==='dress-0';render()}
  if(action==='pose-side'||action==='pose-front'){figureView=action.slice(5);render()}
  if(action==='prev'||action==='next')load(shift(action==='prev'?-1:1));
  if(action==='logout')await (reader?forget():lock());
