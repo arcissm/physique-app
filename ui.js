@@ -7,11 +7,11 @@ let page='Today', metric='weight', span=28, request=0, updated='';
 // Use only the Pages account serving this build. No caller-supplied host or path.
 const owner=/^([a-z0-9-]+)\.github\.io$/i.exec(window.location?.hostname||'')?.[1];
 const validToken=s=>/^github_pat_[A-Za-z0-9_]+$/.test(s);
-async function protect(token){
+async function protect(token,archiveKey){
  const vault=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
  const iv=crypto.getRandomValues(new Uint8Array(12));
  const payload=await crypto.subtle.encrypt({name:'AES-GCM',iv},vault,new TextEncoder().encode(token));
- return {mode:'github',vault,iv,payload};
+ return {mode:'github',vault,iv,payload,archiveKey};
 }
 async function privateReport(access){
  if(!owner||access.vault.extractable!==false)throw Error();
@@ -42,9 +42,9 @@ function connectionStatus(){
 function accessHelp(){
  if(!owner)return '';
  const url='https://github.com/settings/personal-access-tokens/new?name=Physique%20Reader&target_name='+owner+'&contents=read';
- return `<details><summary>Connect GitHub</summary>
+ return `<details><summary>GitHub token help</summary>
  <p><a href="${url}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Create a fine-grained token</a> for only <b>physique-data</b>. Give Contents read-only access. The token can read all files in that repository, including photos. Physique requests only the dashboard report.</p>
- <p>Use the token here only. Keep it out of chat. Your old dashboard key opens the last archived copy.</p></details>`;
+ <p>Use the token here only. Keep it out of chat. Your Physique key is checked locally against the encrypted archive.</p></details>`;
 }
 
 let remembered=false;
@@ -108,25 +108,47 @@ function lock(){
  days=current=key=day=today=siteChoice=null;
  dates=[];page='Today';updated='';
  $('nav').innerHTML=$('#session').innerHTML=$('#message').textContent='';
- $('#app').innerHTML='<form class="login"><h1>Physique</h1><p>Read-only dashboard</p>'+accessHelp()+'<label>GitHub token or archive key<input type="password" name="key" autocapitalize="none" spellcheck="false" autocomplete="off" required></label><label class="trust"><input type="checkbox" name="remember">Remember this device</label><p>Anyone using this unlocked device can open your journal if remembered. Remembered access remains available to scripts on this site.</p><button class="primary">Unlock</button><p role="alert"></p><section class="try"><button type="button" class="link" data-do="sample">Explore sample data →</button><p>Fictional records. No key needed.</p></section></form>';
+ const password=(name,label)=>`<label>${label}<input type="password" name="${name}" autocapitalize="none" spellcheck="false" autocomplete="off" required></label>`;
+ $('#app').innerHTML=`<form class="login" method="post">
+  <h1>Physique</h1><p>Read-only dashboard</p>
+  ${password('key','Physique encryption key')}
+  ${owner?password('token','GitHub access token'):''}
+  ${accessHelp()}
+  <label class="trust"><input type="checkbox" name="remember">Remember this device</label>
+  <p>Anyone using this unlocked device can open your journal if remembered. Scripts on this site can use saved access.</p>
+  <button class="primary">Unlock</button><p role="alert"></p>
+  <section class="try"><button type="button" class="link" data-do="sample">Explore sample data →</button><p>Fictional records. No key needed.</p></section></form>`;
  if(remembered)showForget();
  $('.login').onsubmit=async e=>{
   e.preventDefault();
-  const secret=e.target.elements.key.value.trim();
-  const persist=e.target.elements.remember.checked;
-  e.target.elements.key.value="";
+  const fields=e.target.elements;
+  const secret=fields.key.value.trim(), token=fields.token?.value.trim();
+  const persist=fields.remember.checked;
   const id=++request;
+  const status=$('.login p[role]');
+  if(owner&&!validToken(token)){
+   status.textContent='Enter a fine-grained GitHub access token.';
+   return;
+  }
+  status.textContent='Checking Physique key…';
+  let candidate;
   try{
-   if(validToken(secret)){
-    const access=await protect(secret);
-    if(id===request)await refresh(access,persist?'save':'delete');
-    return;
-   }
    const raw=Uint8Array.from(atob(secret),c=>c.charCodeAt(0));
    if(raw.length!==32)throw Error();
-   const candidate=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
-   if(id===request)await refresh(candidate,persist?"save":"delete");
-  }catch{if(id===request)$('.login p[role]').textContent='Use a fine-grained GitHub token or the original archive key.'}
+   candidate=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+   raw.fill(0);
+   if(owner)await archiveReport(candidate);
+  }catch{
+   if(id===request)status.textContent='Cannot unlock the archive. Check the Physique key and connection.';
+   return;
+  }
+  if(id!==request)return;
+  try{
+   const access=owner?await protect(token,candidate):candidate;
+   if(id!==request)return;
+   status.textContent='Opening journal…';
+   await refresh(access,persist?'save':'delete');
+  }catch{if(id===request)status.textContent='Could not prepare device access.'}
  };
 }
 async function openSample(){
@@ -146,7 +168,7 @@ document.addEventListener('click',e=>{
  if(action==='sample')openSample();
  if(action==='connect'){
   lock();
-  $('.login details').open=true;
+  $('.login input[name=key]').focus();
   $('.login input[name=remember]').checked=remembered;
  }
 });
