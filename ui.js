@@ -220,7 +220,6 @@ const icons={
  Body:'M2 16l6-7 5 4 8-9 M15 4h6v6',
  Journal:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h4',
  Coach:'M3 5h18v12H9l-5 4v-4H3z M7 9h10 M7 13h6',
- fire:'M12 2c1 6-5 7-4 12-2-1-2-3-2-4-6 11 9 16 13 7 2-5-2-10-3-11 1 4-1 5-1 5 0-5-3-9-3-9Z',
  food:'M4 3v6q0 3 3 3t3-3V3M7 3v18M19 21V3q-5 3-5 10h5',
  exercise:'M7 7l10 10 M2 9l7-7 M15 22l7-7 M3 12l9-9 M12 21l9-9',
  observation:'M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z',
@@ -277,7 +276,7 @@ function nutrition(){
  ${arcs}
  <circle cx="100" cy="100" r="75" fill="none" stroke="#a69c99" stroke-width="5" pathLength="120" stroke-dasharray=".32 1.68"/>
  <path fill="var(--ink)" d="M96 1h8l-4 9zM96 199h8l-4-9zM1 96v8l9-4zM199 96v8l-9-4z"/>
- </svg><div class="center">${icon('fire')}<strong>${num(cal.known_sum)}</strong><small>${cal.target?'of '+num(cal.target)+' kcal':'kcal logged'}</small></div></div>`;
+ </svg><div class="center"><img src="./apple-touch-icon.png" alt="" width="30" height="30"><strong>${num(cal.known_sum)}</strong><small>${cal.target?'of '+num(cal.target)+' kcal':'kcal logged'}</small></div></div>`;
  const bars=macros.map(([key,name,color])=>{
   const x=m[key];return `<div class="${color}"><div class="row"><b>${name}</b><span>${num(x.known_sum)}<small>${x.target?' / '+num(x.target):''} g${x.missing_items?'*':''}</small></span></div><div class="track"><i style="width:${frac(x)*100}%;background:var(--${color})"></i></div></div>`;
  }).join('');
