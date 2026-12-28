@@ -170,17 +170,43 @@ const stat=(label,val)=>`<div class="stat"><small>${label}</small><strong>${val}
 function toast(t){clearTimeout(timer);$('#message').textContent=t;timer=setTimeout(()=>$('#message').textContent='',4500)}
 
 
+// Segment weights estimate the split only. Logged kcal control the total arc.
+const macros=[['protein_g','Protein','signal',4],['carbohydrates_g','Carbs','blue',4],['fat_g','Fat','ink',9]];
+function energySplit(metrics){
+ const {known_sum:kcal,target}=metrics.calories_kcal;
+ if(!(kcal>0))return [];
+ const parts=[...macros,['alcohol_g','Alcohol','alcohol',7]].map(([key,label,color,factor])=>
+   ({label,color,energy:(metrics[key]?.known_sum??0)*factor})).filter(p=>p.energy>0);
+ const accounted=parts.reduce((s,p)=>s+p.energy,0);
+ // Preserve a visible residual when incomplete data or other energy sources matter.
+ if(kcal>accounted && (accounted<kcal*.97 || macros.some(([key])=>metrics[key].missing_items))){
+   parts.push({label:'Other',color:'other',energy:kcal-accounted});
+ }
+ const total=parts.reduce((s,p)=>s+p.energy,0);
+ const filled=target>0?Math.min(1,kcal/target):1;
+ let offset=0;
+ for(const p of parts){
+   p.share=100*p.energy/total;
+   p.start=offset;
+   p.length=filled*p.share;
+   offset+=p.length;
+ }
+ return parts;
+}
 function nutrition(){
  const m=current.selected.nutrition.metrics, cal=m.calories_kcal;
  const frac=x=>x.target>0 && x.known_sum!=null?Math.min(1,x.known_sum/x.target):0;
+ const parts=energySplit(m);
+ const arcs=parts.map(p=>`<circle cx="100" cy="100" r="87" fill="none" stroke="var(--${p.color})" stroke-width="13" transform="rotate(-90 100 100)" pathLength="100" stroke-dasharray="${p.length} 100" stroke-dashoffset="${-p.start}"/>`).join('');
+ const legend=parts.length?`<div class="energy-key" role="group" aria-label="Estimated share of logged calories">${parts.map(p=>`<span><i style="background:var(--${p.color})"></i>${p.label} <b>${num(p.share)}%</b></span>`).join('')}</div>`:'';
  const ring=`<div class="ring"><svg viewBox="0 0 200 200" aria-hidden="true">
  <circle cx="100" cy="100" r="97" fill="none" stroke="#615457"/>
- <circle cx="100" cy="100" r="87" fill="none" stroke="#33282b" stroke-width="10"/>
- <circle cx="100" cy="100" r="87" fill="none" stroke="var(--signal)" stroke-width="10" transform="rotate(-90 100 100)" pathLength="100" stroke-dasharray="${frac(cal)*100} 100"/>
+ <circle cx="100" cy="100" r="87" fill="none" stroke="#33282b" stroke-width="13"/>
+ ${arcs}
  <circle cx="100" cy="100" r="75" fill="none" stroke="#a69c99" stroke-width="5" pathLength="120" stroke-dasharray=".32 1.68"/>
  <path fill="var(--ink)" d="M96 1h8l-4 9zM96 199h8l-4-9zM1 96v8l9-4zM199 96v8l-9-4z"/>
  </svg><div class="center">${icon('fire')}<strong>${num(cal.known_sum)}</strong><small>${cal.target?'of '+num(cal.target)+' kcal':'kcal logged'}</small></div></div>`;
- const bars=[['protein_g','Protein','signal'],['carbohydrates_g','Carbs','blue'],['fat_g','Fat','ink']].map(([key,name,color])=>{
+ const bars=macros.map(([key,name,color])=>{
   const x=m[key];return `<div class="${color}"><div class="row"><b>${name}</b><span>${num(x.known_sum)}<small>${x.target?' / '+num(x.target):''} g${x.missing_items?'*':''}</small></span></div><div class="track"><i style="width:${frac(x)*100}%;background:var(--${color})"></i></div></div>`;
  }).join('');
  const left=cal.remaining_from_logged, closed=current.selected.day.status==='complete';
@@ -189,7 +215,7 @@ function nutrition(){
    '<b>'+num(Math.abs(left))+' kcal</b> '+(left<0?'over target':'remaining');
  return `<section class="nutrition">
  ${head('food','Nutrition','<span class="pill">'+(closed?'Complete':'Open')+'</span>')}
- <div class="fuel">${ring}<div class="macros">${bars}</div></div>
+ <div class="fuel">${ring}<div class="macros">${bars}</div></div>${legend}
  <div class="row foot"><span>${caption}</span><span>${partial?'* Partial totals':current.selected.nutrition.estimated_items+' estimated items'}</span></div>
  </section>`;
 }
@@ -198,15 +224,23 @@ const cmPerInch=2.54;
 const displayValue=(value,unit)=>unit==='cm'?value/cmPerInch:value;
 const displayUnit=unit=>unit==='cm'?'in':unit;
 const reading=(value,unit)=>num(displayValue(value,unit))+' '+displayUnit(unit);
+// Round only the grid. Keep the measured values at full precision.
+function bodyScale(values){
+ if(!values.length)return [0,1];
+ const low=Math.max(0,Math.floor(Math.min(...values)-.1));
+ const high=Math.ceil(Math.max(...values)+.1);
+ const step=Math.max(1,Math.ceil((high-low)/4));
+ return Array.from({length:1+Math.ceil((high-low)/step)},(_,i)=>low+i*step);
+}
 function graph(){
  const rows=current.series.slice(-span), unit=metric==='weight'?'kg':'in';
  const sites=[...new Set(rows.flatMap(r=>r.measurements.filter(m=>m.kind===metric).map(m=>m.conditions.site||'unspecified')))];
  const site=sites.includes(siteChoice)?siteChoice:sites.at(-1);
  const points=rows.map(r=>{const vals=r.measurements.filter(m=>m.kind===metric&&(m.conditions.site||'unspecified')===site).map(m=>displayValue(m.value,m.unit));return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null});
  const valid=points.filter(v=>v!=null), last=valid.at(-1), diff=valid.length>1?last-valid[0]:null;
- const low=Math.floor((Math.min(...valid)-.1)*2)/2, high=Math.ceil((Math.max(...valid)+.1)*2)/2;
- const x=i=>6+365*i/(points.length-1),y=v=>12+128*(high-v)/(high-low);
- const ticks=[0,.5,1].map(p=>`<path d="M5 ${12+p*128}H372" stroke="var(--line)" stroke-dasharray="3 4"/><text x="409" y="${16+p*128}" text-anchor="end" fill="var(--sub)" font-size="11">${num(high-p*(high-low))}</text>`).join('');
+ const scale=bodyScale(valid),low=scale[0],high=scale.at(-1);
+ const x=i=>6+365*i/Math.max(1,points.length-1),y=v=>12+128*(high-v)/(high-low);
+ const ticks=scale.map(v=>`<path d="M5 ${y(v)}H372" stroke="var(--line)" stroke-dasharray="3 4"/><text x="409" y="${4+y(v)}" text-anchor="end" fill="var(--sub)" font-size="11">${num(v)}</text>`).join('');
  let path='',area='';
  points.forEach((v,i)=>{
   if(v==null)return;

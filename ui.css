@@ -178,3 +178,9 @@ section{border-radius:5px}.grid>.chartcard .chart svg{height:150px}.head{margin-
 .physiques p{text-align:center;font-size:13px;margin:5px auto;max-width:520px}
 @media(max-width:500px){.physiques{padding:12px}.physiques .head{gap:4px}.physiques h2{font-size:16px}}
 .attire{margin:0 auto 6px;max-width:390px}.attire button{flex:1;min-height:44px}.pair svg{max-height:620px}
+.nutrition{--alcohol:#c095ff;--other:#9398a6}
+.energy-key{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-top:14px;color:var(--sub);font-size:12px}
+.energy-key span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.energy-key i{width:8px;height:8px;border-radius:50%}
+.energy-key b{color:var(--ink)}
+@media(max-width:500px){.energy-key{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 15px}.energy-key b{margin-left:auto}}
