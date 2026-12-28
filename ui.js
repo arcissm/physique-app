@@ -36,7 +36,7 @@ async function archiveReport(candidate){
 function connectionStatus(){
  if(sample)return 'Sample data · Fictional records';
  const live=key?.mode==='github';
- const setup=owner?btn('connect','Connect GitHub',live?'Change token':'Connect GitHub','link'):'';
+ const setup=owner&&!live?btn('connect','Connect GitHub','Connect GitHub','link'):'';
  return (live?'Private main · ':'Frozen archive · ')+esc(updated)+' '+setup;
 }
 function accessHelp(){
