@@ -4,7 +4,49 @@ const reader=true, demo=false, saving=false;
 let sample=false;
 let days, dates=[], today, day, current, key, timer, siteChoice=null;
 let page='Today', metric='weight', span=28, request=0, updated='';
-// Only the authenticated, decrypt-only CryptoKey is persisted. No journal cache.
+// Use only the Pages account serving this build. No caller-supplied host or path.
+const owner=/^([a-z0-9-]+)\.github\.io$/i.exec(window.location?.hostname||'')?.[1];
+const validToken=s=>/^github_pat_[A-Za-z0-9_]+$/.test(s);
+async function protect(token){
+ const vault=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const payload=await crypto.subtle.encrypt({name:'AES-GCM',iv},vault,new TextEncoder().encode(token));
+ return {mode:'github',vault,iv,payload};
+}
+async function privateReport(access){
+ if(!owner||access.vault.extractable!==false)throw Error();
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:access.iv},access.vault,access.payload);
+ const token=new TextDecoder().decode(raw);
+ if(!validToken(token))throw Error();
+ const url='https://api.github.com/repos/'+owner+'/physique-data/contents/dashboard/current.json?ref=main';
+ const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+  headers:{Accept:'application/vnd.github.raw+json',Authorization:'Bearer '+token}});
+ if(!response.ok)throw Error();
+ return response.json();
+}
+async function archiveReport(candidate){
+ const result=await fetch('./journal.bin',{cache:'no-store',credentials:'omit',redirect:'error'});
+ if(!result.ok)throw Error();
+ const blob=new Uint8Array(await result.arrayBuffer());
+ const version=blob.slice(0,9);
+ if(new TextDecoder().decode(version)!=='PHYSIQUE1')throw Error();
+ const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:blob.slice(9,21),additionalData:version},candidate,blob.slice(21));
+ return JSON.parse(new TextDecoder().decode(decoded));
+}
+function connectionStatus(){
+ if(sample)return 'Sample data · Fictional records';
+ const live=key?.mode==='github';
+ const setup=owner?btn('connect','Connect GitHub',live?'Change token':'Connect GitHub','link'):'';
+ return (live?'Private main · ':'Frozen archive · ')+esc(updated)+' '+setup;
+}
+function accessHelp(){
+ if(!owner)return '';
+ const url='https://github.com/settings/personal-access-tokens/new?name=Physique%20Reader&target_name='+owner+'&contents=read';
+ return `<details><summary>Connect GitHub</summary>
+ <p><a href="${url}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Create a fine-grained token</a> for only <b>physique-data</b>. Give Contents read-only access. The token can read all files in that repository, including photos. Physique requests only the dashboard report.</p>
+ <p>Use the token here only. Keep it out of chat. Your old dashboard key opens the last archived copy.</p></details>`;
+}
+
 let remembered=false;
 const peers=typeof BroadcastChannel==='function'?new BroadcastChannel('physique-lock'):null;
 if(peers)peers.onmessage=e=>{if(e.data==='forget'){remembered=false;lock()}};
@@ -37,16 +79,17 @@ async function restore(){
   remembered=true;
   showForget();
   $('.login p[role]').textContent='Opening journal…';
+  if(saved.mode==='github')return await refresh(saved);
   if(saved.extractable!==false||saved.algorithm.name!=='AES-GCM'||saved.algorithm.length!==256||
      saved.usages.length!==1||saved.usages[0]!=='decrypt')throw Error();
   await refresh(saved);
  }catch{
-  if(id===request)$('.login p[role]').textContent='Device storage unavailable. Use your recovery key.';
+  if(id===request)$('.login p[role]').textContent='Device storage unavailable. Reconnect to open the journal.';
  }
 }
 async function forget(){
  if(sample||!remembered)return lock();
- if(!window.confirm('Forget this device? You’ll need your recovery key to open Physique again.'))return;
+ if(!window.confirm('Forget this device? You’ll need to reconnect on this device.'))return;
  lock();
  const id=request;
  try{
@@ -65,7 +108,7 @@ function lock(){
  days=current=key=day=today=siteChoice=null;
  dates=[];page='Today';updated='';
  $('nav').innerHTML=$('#session').innerHTML=$('#message').textContent='';
- $('#app').innerHTML='<form class="login"><h1>Physique</h1><p>Read-only dashboard</p><label>Dashboard key<input type="password" name="key" autocapitalize="none" spellcheck="false" autocomplete="current-password" required></label><label class="trust"><input type="checkbox" name="remember">Remember this device</label><p>Anyone using this unlocked device can open your journal if remembered. Keep your key in a password manager for recovery.</p><button class="primary">Unlock</button><p role="alert"></p><section class="try"><button type="button" class="link" data-do="sample">Explore sample data →</button><p>Fictional records. No key needed.</p></section></form>';
+ $('#app').innerHTML='<form class="login"><h1>Physique</h1><p>Read-only dashboard</p>'+accessHelp()+'<label>GitHub token or archive key<input type="password" name="key" autocapitalize="none" spellcheck="false" autocomplete="off" required></label><label class="trust"><input type="checkbox" name="remember">Remember this device</label><p>Anyone using this unlocked device can open your journal if remembered. Remembered access remains available to scripts on this site.</p><button class="primary">Unlock</button><p role="alert"></p><section class="try"><button type="button" class="link" data-do="sample">Explore sample data →</button><p>Fictional records. No key needed.</p></section></form>';
  if(remembered)showForget();
  $('.login').onsubmit=async e=>{
   e.preventDefault();
@@ -74,11 +117,16 @@ function lock(){
   e.target.elements.key.value="";
   const id=++request;
   try{
+   if(validToken(secret)){
+    const access=await protect(secret);
+    if(id===request)await refresh(access,persist?'save':'delete');
+    return;
+   }
    const raw=Uint8Array.from(atob(secret),c=>c.charCodeAt(0));
    if(raw.length!==32)throw Error();
    const candidate=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
    if(id===request)await refresh(candidate,persist?"save":"delete");
-  }catch{if(id===request)$('.login p[role]').textContent='Invalid dashboard key.'}
+  }catch{if(id===request)$('.login p[role]').textContent='Use a fine-grained GitHub token or the original archive key.'}
  };
 }
 async function openSample(){
@@ -94,23 +142,22 @@ async function openSample(){
  }catch{if(id===request)toast('Sample unavailable. Try again when connected.')}
 }
 document.addEventListener('click',e=>{
- if(e.target.closest('button')?.dataset.do==='sample')openSample();
+ const action=e.target.closest('button')?.dataset.do;
+ if(action==='sample')openSample();
+ if(action==='connect'){
+  lock();
+  $('.login details').open=true;
+  $('.login input[name=remember]').checked=remembered;
+ }
 });
 async function refresh(candidate=key,action){
  if(!candidate)return;
  const id=++request;
  try{
-  const result=await fetch('./journal.bin',{cache:'no-store',credentials:'omit',redirect:'error'});
-  if(result.status===404&&!current&&id===request){
-   $('.login p[role]').textContent='No encrypted snapshot has been published yet.';
-   return;
-  }
-  if(!result.ok)throw Error();
-  const blob=new Uint8Array(await result.arrayBuffer());
-  const version=blob.slice(0,9);
-  if(new TextDecoder().decode(version)!=='PHYSIQUE1')throw Error();
-  const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:blob.slice(9,21),additionalData:version},candidate,blob.slice(21));
-  const data=JSON.parse(new TextDecoder().decode(decoded));
+  const data=await (candidate.mode==='github'?privateReport(candidate):archiveReport(candidate));
+  const keys=Object.keys(data.days).sort();
+  if(!keys.length||!Number.isFinite(Date.parse(data.generated))||
+     keys.some(d=>!/^\d{4}-\d{2}-\d{2}$/.test(d)||data.days[d]?.selected?.day?.date!==d))throw Error();
   if(id!==request)return;
   let warning='';
   if(action&&(action==='save'||remembered)){
@@ -131,7 +178,10 @@ async function refresh(candidate=key,action){
   if(warning) toast(warning);
  }catch{
   if(id!==request)return;
-  if(current){updated='Refresh failed · '+updated.replace(/^Refresh failed · /,'');render()}
+  if(current){
+   updated='Refresh failed · '+updated.replace(/^Refresh failed · /,'');render();
+  }
+  else if(candidate.mode==='github')$('.login p[role]').textContent='Cannot read private main. Check the connection and token access to physique-data.';
   else $('.login p[role]').textContent='Cannot open snapshot. Check the key and connection.';
  }
 }
@@ -496,7 +546,7 @@ function render(){
  $('#session').innerHTML=reader&&sample?btn('logout','Exit sample','Exit sample','link'):(demo?'<span class="demo">Sample data</span>':btn('refresh','Refresh',icon('refresh'))+(reader&&remembered?btn('logout','Forget this device','Forget device','link'):btn('logout','Lock journal',icon('lock'))));
  $('#app').innerHTML=`<div class="title"><h1>${page==='Today'&&(reader||day!==today)?'Daily':page}</h1><div class="controls">
  ${btn('prev','Previous day',icon('left'),'',(reader||demo)&&day===dates[0])}<input aria-label="Journal date" type="date" value="${day}" max="${today}" min="${dates[0]||'1900-01-01'}">${btn('next','Next day',icon('right'),'',day===today)}</div></div>
- ${reader?'<p class="snapshot">Read only · '+(sample?'Sample data · Fictional records':'Updated '+esc(updated))+'</p>':''}<div class="grid">${layout()}</div>`;
+ ${reader?'<p class="snapshot">Read only · '+connectionStatus()+'</p>':''}<div class="grid">${layout()}</div>`;
  $('.controls input').onchange=e=>load(e.target.value);
  inspect();
 }
