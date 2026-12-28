@@ -12,7 +12,7 @@ header{background:#09090a;border-bottom:1px solid #4e2024;box-shadow:0 3px #0909
 .bar,.row,.title,.line,.head{justify-content:space-between}
 .bar{height:76px}
 .logo{font:800 21px var(--display);letter-spacing:.19em;gap:12px}
-.logo svg{width:55px;height:38px;color:var(--signal)}
+.logo img{width:42px;height:42px;mix-blend-mode:screen}
 nav{gap:28px;height:100%}
 nav button{height:100%;color:var(--sub);font-size:14px;border-bottom:2px solid transparent;padding:2px 4px 0}
 nav button.on{border-color:var(--accent);color:var(--ink)}
@@ -108,7 +108,7 @@ dialog::backdrop{background:#000a}
 nav{gap:10px}.macros{gap:10px}.grid>.chartcard .chart svg{height:245px}section{padding:18px}.stats{gap:10px}.stat{padding:12px}
 }
 @media(max-width:760px){
-.bar{height:60px}.logo{font-size:16px;gap:7px}.logo svg{width:38px}.demo{font-size:10px}
+.bar{height:60px}.logo{font-size:16px;gap:7px}.logo img{width:36px;height:36px}.demo{font-size:10px}
 nav:not(:empty){position:fixed;bottom:0;left:0;right:0;height:auto;background:#0c0c0efc;z-index:2;justify-content:space-around;border-top:1px solid var(--line);padding:7px 0 calc(7px + env(safe-area-inset-bottom))}
 nav button{height:48px;flex-direction:column;gap:3px;font-size:11px;border:none;min-width:58px}
 nav button.on{color:var(--accent)}
