@@ -264,6 +264,13 @@ function energySplit(metrics){
  }
  return parts;
 }
+function waterSummary(entries){
+ const glasses=entries.filter(e=>e.kind==='food' && e.product_id==='plain-water-glass' && e.unit==='serving')
+   .reduce((sum,e)=>sum+e.amount,0);
+ const label=glasses>0?num(glasses)+(glasses===1?' glass':' glasses'):'None logged';
+ return `<div class="row foot"><b>Water</b><span>${label}</span></div>
+ <p>Adult men typically need about 12 standard glasses of fluid a day, including other drinks. Glass sizes vary. Heavy sweating can increase needs.</p>`;
+}
 function nutrition(){
  const m=current.selected.nutrition.metrics, cal=m.calories_kcal;
  const frac=x=>x.target>0 && x.known_sum!=null?Math.min(1,x.known_sum/x.target):0;
@@ -288,6 +295,7 @@ function nutrition(){
  ${head('food','Nutrition','<span class="pill">'+(closed?'Complete':'Open')+'</span>')}
  <div class="fuel">${ring}<div class="macros">${bars}</div></div>${legend}
  <div class="row foot"><span>${caption}</span><span>${partial?'* Partial totals':current.selected.nutrition.estimated_items+' estimated items'}</span></div>
+ ${waterSummary(current.selected.day.entries)}
  </section>`;
 }
 // Convert at the display boundary so dated readings and drawing controls stay metric.
