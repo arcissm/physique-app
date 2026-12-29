@@ -194,3 +194,10 @@ section{border-radius:5px}.grid>.chartcard .chart svg{height:150px}.head{margin-
 .patterns .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 .patterns .stat strong{font-size:clamp(17px,4.7vw,24px)}
 .patterns article{margin:16px 0}
+.focusGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 8px}
+.focusMetric{border-top:2px solid var(--signal);padding-top:9px}
+.focusMetric:last-child{border-color:var(--blue)}
+.focusMetric b{display:block;font-size:clamp(14px,3.7vw,21px);margin-top:5px;font-variant-numeric:tabular-nums}
+.focusMetric:last-child b,.focus details span{color:var(--ice)}
+.focus details .row{margin:12px 0}
+.readings small{display:block}

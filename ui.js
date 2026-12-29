@@ -499,12 +499,39 @@ function patternPanel(e){
  <p>Sleep and food groups split at the median for paired days. Naps require a reported nap or an explicit no. The largest entry may be a single item. Its timing relative to a nap is unknown.</p>
  <p>Training counts logged days. Waist trends need matching conditions. Protein averages need seven days per half and matching lifts. Lift comparisons use the same exercise and repetitions.</p></details></section>`;
 }
+function coachFocus(f,e){
+ if(!f)return '';
+ const metric=(name,unit)=>{
+  const m=f.targets[name];
+  const label=name==='protein_g'?'Protein':'Calories';
+  return `<div class="focusMetric"><small>${label} · ${m.days} days</small><b>${m.days?num(m.actual)+' / '+num(m.target)+unit:'—'}</b></div>`;
+ };
+ const progress=(key,label)=>{
+  const c=f.coverage[key],ready=c.status==='available';
+  return `<div class="row"><b>${label}</b><span>${ready?'Trend ready':c.status==='multiple_series'?'Mixed conditions':c.days===0?'No readings':c.days===1?'One reading':c.days+' days · '+c.span+'d span'}</span></div>`;
+ };
+ const sleep=e.sleep.map(v=>v.sleep_hours);
+ const recovery=sleep.every(v=>v.days>=3)?`Full-day sleep averaged ${num(sleep[0].average)} → ${num(sleep[1].average)} h across ${sleep[0].days} and ${sleep[1].days} complete days.`:'Full-day sleep needs at least three complete days in each half for comparison.';
+ return `<section class="wide verdict focus">
+ <div class="row"><b>Coach focus</b><small>Last 28 days</small></div>
+ <h3>${esc(f.title)}</h3><p>${esc(f.detail)}</p>
+ <div class="focusGrid">${metric('calories_kcal',' kcal')}${metric('protein_g',' g')}</div>
+ <small>Daily average / goal on those dates. Only complete logs with the relevant nutrient and a goal count.</small>
+ <details><summary>What supports this review?</summary>
+ ${progress('waist','Waist')}${progress('weight','Weight')}
+ <p>Counts use one comparable series per measurement. The span runs from its first day to its last.</p>
+ <p>${f.lifts?f.maintained+' of '+f.lifts+' matched lift comparisons held or gained load.':'No matched lift comparisons yet. Training days still count.'}</p>
+ <p>${recovery}</p>
+ <p>${f.bounded} of 28 days have complete calorie totals with bounds for every estimate.</p>
+ </details></section>`;
+}
+
 function coach(full=false){
  const r=current.review,e=r.evidence,cal=e.calibration;
  const status={observe:'Keep observing',review:'Review changes',hold:'Hold steady',compare:'Compare intake'};
  const messages=r.findings.map(f=>`<h3>${esc(f.message)}</h3><p>${esc(f.limitation)}</p>`);
  const first=messages[0]||'<h3>No clear change to flag yet.</h3><p>The review compares weight, waist and training across four weeks.</p>';
- if(!full)return `<section class="coach">${head('Coach','Coach',btn('Coach','Review evidence','See evidence '+icon('right'),'link'))}${first}</section>`;
+ if(!full)return `<section class="coach">${head('Coach','Coach',btn('Coach','Review evidence','See evidence '+icon('right'),'link'))}${r.focus?`<h3>${esc(r.focus.title)}</h3><p>${esc(r.focus.detail)}</p>`:first}</section>`;
  const advice=current.selected.answers?.coach;
  const assessment=advice?`<section class="wide">${head('Coach','Coach review')}<p>${esc(advice.assessment)}</p><h3>Recommendation</h3><p>${esc(advice.recommendation)}</p><small>Confidence · ${esc(advice.confidence)}</small></section>`:'';
  const periods=short(r.start)+' – '+short(shift(-14))+' vs '+short(r.split)+' – '+short(r.end);
@@ -513,9 +540,9 @@ function coach(full=false){
  const coverage=e.intake.usable_days;
  const liftRows=e.lifts.map(l=>comparison(esc(l.name)+' × '+l.reps,num(l.previous_kg)+' kg',num(l.current_kg)+' kg')).join('');
  const nights=e.sleep.map(s=>s.night_minutes);
- return assessment+`<section class="wide verdict">
- <div class="row"><b>${status[r.decision]}</b><small>${short(r.start)} – ${short(r.end)} · 28 days</small></div>
- ${first}
+ return coachFocus(r.focus,e)+assessment+`<section class="wide verdict">
+ <div class="row"><b>${r.focus?'Body trends':status[r.decision]}</b><small>${short(r.start)} – ${short(r.end)} · 28 days</small></div>
+ ${r.focus && (!messages.length || r.focus.code==="review")?"":first}
  <div class="rates">${pace('Waist',e.body.waist)}${pace('Weight',e.body.weight)}</div>
  <div class="row coverage"><b>Intake coverage</b><span>${coverage} / 28 days</span></div>
  <div class="meter" aria-hidden="true"><i style="width:${coverage/28*100}%"></i></div>
@@ -525,7 +552,9 @@ function coach(full=false){
  </section>
  <section class="report">${head('food','Calories')}
  <div class="stats">${stat('Daily average',num(e.intake.mean_kcal))}${stat('Est. maintenance',num(cal.maintenance_kcal))}</div>
- <p>Both are in kcal per day. Maintenance is the intake that would keep weight roughly stable.</p>
+ ${cal.logged_intake_bounds?`<p>Logged intake range · ${num(cal.logged_intake_bounds.low)}–${num(cal.logged_intake_bounds.high)} kcal/day. This reflects portion estimates only.</p>`:''}
+ ${r.focus?.maintenance?`<p>Previous 28 days · ${num(r.focus.maintenance.previous)} kcal/day. Estimated change ${r.focus.maintenance.delta>0?'+':''}${num(r.focus.maintenance.delta)} kcal/day under matching conditions.</p>`:''}
+ <p>Maintenance is the intake that would keep weight roughly stable.</p>
  ${e.loss_scenario?`<h3>During weight loss · low confidence</h3>
  <strong>${num(e.loss_scenario.low)}–${num(e.loss_scenario.high)} kcal/day</strong>
  <p>Possible daily expenditure over these four weeks at a loss of ${e.loss_scenario.weekly_loss_kg} kg/week. Your calorie target stays unchanged.</p>
@@ -562,7 +591,7 @@ function recovery(){
  ${complete==null?'<p>Known sleep adds reported durations. A full day needs the night and a complete nap log.</p>':''}</section>`;
 }
 // Both views share a fixed drawing scale and neutral stance. Units are illustration coordinates.
-let figureView='front', clothed=true;
+let figureView='front', clothed=true, showStart=false;
 function portrait(shape,id,view){
  const {shoulders:s,chest:c,arms:a,definition:d,projection:p,waist:w,hips:h}=shape;
  const line=(curve,width=1.65,opacity=1)=>`<path d="${curve}" stroke-width="${width}" opacity="${opacity}"/>`;
@@ -641,22 +670,26 @@ function portrait(shape,id,view){
    +detail('M-31 411 Q-26 438 -28 458 M8 411 Q11 449 4 471');
   return head+torso+arm+legs+lower;
  }
- const title=id==='goal'?'Goal':'Recorded';
+ const title=id==='goal'?'Goal':id==='start'?'Starting':'Recorded';
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-133 39 266 678" fill="none" stroke="#ff414e" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${title} ${clothed?'clothed':'unclothed'} build, ${view} view">${view==='front'?front():side()}</svg>`;
 }
 
 function physiques(){
  const f=current.figures;
  if(!f)return '';
+ const base=f.baseline,history=showStart&&base;
+ const label=day===today?'Current':'As of '+short(day);
  const tabs=['front','side'].map(v=>`<button type="button" data-do="pose-${v}" aria-pressed="${v===figureView}" class="${v===figureView?'on':''}">${v==='side'?'Side':'Front'}</button>`).join('');
  const panel=(title,shape,id)=>`<figure><figcaption>${title}</figcaption>${portrait(shape,id,figureView)}</figure>`;
  const stats=[['waist','Abdomen','cm'],['hips','Hips','cm'],['weight','Weight','kg']].map(([k,label,unit])=>{
-  const r=f.readings[k];
-  return r?`<div><small>${label}</small><b>${reading(r.value,unit)}</b><small>${short(r.date)}</small></div>`:'';
+  const r=f.readings[k],initial=base?.readings[k];
+  const change=history&&initial&&r?`<small>Start · ${reading(initial.value,unit)}</small>`:'';
+  return r?`<div><small>${label}</small><b>${reading(r.value,unit)}</b><small>${short(r.date)}</small>${change}</div>`:'';
  }).join('');
  return `<section class="wide physiques">${head('Body','Physique','<div class="seg">'+tabs+'</div>')}
  <div class="seg attire" role="group" aria-label="Clothing">${['Clothed','Unclothed'].map((label,i)=>`<button type="button" data-do="dress-${i}" aria-pressed="${clothed===!i}" class="${clothed===!i?'on':''}">${label}</button>`).join('')}</div>
- <div class="pair">${panel(day===today?'Current':'As of '+short(day),f.shape,'recorded')}${panel('Goal',f.goal,'goal')}</div>
+ ${base?`<div class="seg attire" role="group" aria-label="Compare builds">${['Current vs goal','Start vs current'].map((text,i)=>`<button type="button" data-do="build-${i}" aria-pressed="${showStart===!!i}" class="${showStart===!!i?'on':''}">${text}</button>`).join('')}</div>`:''}
+ <div class="pair">${history?panel('Start · '+short(base.date),base.shape,'start')+panel(label,f.shape,'recorded'):panel(label,f.shape,'recorded')+panel('Goal',f.goal,'goal')}</div>
  <div class="readings">${stats}</div>
  <p>Illustration based on ${short(f.study)} proportions and the latest measurements through ${short(day)}. The goal stays fixed.</p></section>`;
 }
@@ -693,6 +726,7 @@ document.addEventListener('click',async e=>{
  if(['Today','Body','Journal','Coach'].includes(action)){page=action;render();scrollTo(0,0)}
  if(['weight','waist'].includes(action)){metric=action;siteChoice=null;render()}
  if(action.startsWith('range')){span=Number(action.slice(5));render()}
+ if(action==='build-0'||action==='build-1'){showStart=action==='build-1';render()}
  if(action==='dress-0'||action==='dress-1'){clothed=action==='dress-0';render()}
  if(action==='pose-side'||action==='pose-front'){figureView=action.slice(5);render()}
  if(action==='prev'||action==='next')load(shift(action==='prev'?-1:1));
