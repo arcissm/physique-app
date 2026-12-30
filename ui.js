@@ -374,12 +374,19 @@ function margins(){
 }
 
 
+function mealMacros(entry){
+ if(entry.kind!=='food'||entry.product_id==='plain-water-glass')return '';
+ return '<div class="meal-macros">'+macros.map(([key,label])=>{
+  const value=entry.nutrition?.[key];
+  return `<span>${label} <b>${value==null?'—':num(value)+' g'}</b></span>`;
+ }).join('')+'</div>';
+}
 function journal(full=false){
  const list=current.selected.day.entries;
  const items=full?list.filter(e=>!isNote(e)):list.filter(e=>e.kind==='food');
  const lines=items.map(e=>{
-  const text=e.kind==='food'?num(e.nutrition?.calories_kcal)+' kcal':e.recovery?.sleep_minutes?duration(e.recovery.sleep_minutes):e.amount?reading(e.amount,e.unit):'';
-  return `<div class="line"><div class="data"><span class="badge ${e.kind}">${icon(e.kind)}</span><div><b>${esc(e.description)}</b><small>${esc(e.accuracy)} · ${esc(e.source)}</small></div></div><b class="amount">${text}</b></div>`
+  const text=e.kind==='food'?(e.nutrition?.calories_kcal==null?'— kcal':num(e.nutrition.calories_kcal)+' kcal'):e.recovery?.sleep_minutes?duration(e.recovery.sleep_minutes):e.amount?reading(e.amount,e.unit):'';
+  return `<div class="line"><div class="data"><span class="badge ${e.kind}">${icon(e.kind)}</span><div><b>${esc(e.description)}</b><small>${esc(e.accuracy)} · ${esc(e.source)}</small></div></div><b class="amount">${text}</b>${mealMacros(e)}</div>`
  }).join('');
  const action=full?(!reader&&!demo?btn('add','Add entry',icon('plus')+' Add','primary'):''):btn('Journal','Open journal','View journal '+icon('right'),'link');
  const done=current.selected.day.status==='complete';
