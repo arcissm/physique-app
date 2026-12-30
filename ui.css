@@ -210,3 +210,13 @@ section{border-radius:5px}.grid>.chartcard .chart svg{height:150px}.head{margin-
 .meal-macros span:first-child b{color:var(--accent)}
 .meal-macros span:nth-child(2) b{color:var(--ice)}
 @media(max-width:520px){.meal-macros{padding-left:0;justify-content:space-between;gap:5px 8px;font-size:12px}}
+
+.water-log{border-top:1px solid var(--line);margin-top:18px;padding-top:16px;font-size:14px}
+.water-log strong{color:var(--ice);font-size:16px}
+.water-log .row{flex-wrap:wrap;gap:4px 12px}
+.water-log .row:nth-of-type(2){font-size:13px}
+.water-log p{font-size:12px;line-height:1.45;color:var(--sub);margin:6px 0 16px}
+.water-scene{display:block;width:100%;border-radius:8px;border:1px solid #294459;overflow:hidden;margin:10px 0 12px;min-height:0;background:#09111a}
+.water-scene canvas{display:block;width:100%;height:auto}
+.water-scene:disabled{opacity:1;cursor:default}
+.water-scene:focus-visible{outline-color:var(--ice)}

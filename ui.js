@@ -104,6 +104,7 @@ function showForget(){
  $('.login').insertAdjacentHTML('beforeend',btn('logout','Forget this device','Forget this device','link'));
 }
 function lock(){
+ stopPool();seenWater.clear();
  request++;sample=false;
  days=current=key=day=today=siteChoice=null;
  dates=[];page='Today';updated='';
@@ -264,12 +265,137 @@ function energySplit(metrics){
  }
  return parts;
 }
+function waterLine(e){
+ const suffix=e.amount===1?'glass':'glasses';
+ return `<div class="line"><div class="data"><span class="badge" aria-hidden="true">💧</span><div><b>Water</b><small>${esc(e.accuracy)}</small></div></div><b class="amount">${num(e.amount)} ${suffix}</b></div>`;
+}
+const fluidGuide=12;
+const seenWater=new Map();
+let stopPool=()=>{};
+function waterCount(entries){
+ return entries.filter(e=>e.kind==='food'&&e.product_id==='plain-water-glass'&&e.unit==='serving')
+  .reduce((sum,e)=>sum+e.amount,0);
+}
 function waterSummary(entries){
- const glasses=entries.filter(e=>e.kind==='food' && e.product_id==='plain-water-glass' && e.unit==='serving')
-   .reduce((sum,e)=>sum+e.amount,0);
- const label=glasses>0?num(glasses)+(glasses===1?' glass':' glasses'):'None logged';
- return `<div class="row foot"><b>Water</b><span>${label}</span></div>
- <p>Adult men typically need about 12 standard glasses of fluid a day, including other drinks. Glass sizes vary. Heavy sweating can increase needs.</p>`;
+ const n=waterCount(entries);
+ return `<div class="water-log">
+ <div class="row"><b>Water</b><strong>${num(n)} ${n===1?'glass':'glasses'} logged</strong></div>
+ <button type="button" class="water-scene" aria-label="Replay water drop without adding a glass">
+ <canvas width="960" height="384" aria-hidden="true"></canvas></button>
+ <div class="row"><b>Daily fluid guide</b><b>${fluidGuide} standard glasses</b></div>
+ <p>All drinks count toward this guide for adult men. The pool tracks plain water only. Glass sizes and sweat losses vary.</p></div>`;
+}
+// Fixed drawing coordinates. The surface rises only after impact.
+function drawPool(ctx,level,fall=-1,impact=-1){
+ const tau=Math.PI*2, y=122-7*Math.min(fluidGuide,Math.max(0,level));
+ const grad=(top,bottom,a,b)=>{
+  const g=ctx.createLinearGradient(0,top,0,bottom);
+  g.addColorStop(0,a);g.addColorStop(1,b);return g;
+ };
+ const oval=(x,h,w,r,color,stroke=false)=>{
+  ctx.beginPath();ctx.ellipse(x,h,w,r,0,0,tau);
+  if(stroke){ctx.strokeStyle=color;ctx.stroke()}else{ctx.fillStyle=color;ctx.fill()}
+ };
+ ctx.save();ctx.setTransform(3,0,0,3,0,0);
+ ctx.fillStyle=grad(0,128,'#090f19','#123250');ctx.fillRect(0,0,320,128);
+ const glow=ctx.createRadialGradient(160,y,0,160,y,116);
+ glow.addColorStop(0,'#48cfff40');glow.addColorStop(1,'#2988f000');
+ ctx.fillStyle=glow;ctx.fillRect(0,0,320,128);
+ const t=Math.max(0,impact),splash=impact>=0&&impact<1;
+ function surface(x){
+  const d=Math.abs(x-160);
+  return y+Math.sin(x*.047)*1.1+Math.cos(x*.086)*.6+
+   (splash?Math.sin(d*.25-t*23)*Math.exp(-((d-166*t)**2)/840)*(1-t)**2*8:0);
+ }
+ ctx.beginPath();ctx.moveTo(0,130);
+ for(let x=0;x<=320;x+=2)ctx.lineTo(x,surface(x));
+ ctx.lineTo(320,130);ctx.closePath();
+ ctx.fillStyle=grad(y-2,130,'#239fea','#072b75');ctx.fill();
+ ctx.lineWidth=1.2;ctx.strokeStyle='#8aeaff';ctx.stroke();
+ ctx.save();ctx.clip();
+ for(let i=0;i<30;i++){
+  const x=15+(i*97)%294;
+  oval(x,y+3+(i*19)%83,3+(i%7),.45,'#b7efff42');
+ }
+ for(let i=0;i<7;i++)oval(160+Math.sin(i*5)*9,y+3+i*3,32-i*4,.8,'#bbf6ff60');
+ if(splash){
+  ctx.lineWidth=1;
+  for(const delay of [0,.16]){
+   const k=t-delay;
+   if(k>0){ctx.globalAlpha=1-k;oval(160,y+4,154*k,15*k,'#deffff',true)}
+  }
+ }
+ ctx.restore();
+ for(let i=0;i<=fluidGuide;i++){
+  const h=122-i*7,w=i%3?5:10;
+  ctx.fillStyle=i<=level?'#c3f6ff':'#63829f';
+  ctx.fillRect(7,h,w,1);ctx.fillRect(313-w,h,w,1);
+ }
+ if(splash){
+  for(const sign of [-1,1])for(let i=0;i<3;i++){
+   const k=t/(.43+i*.12);
+   if(k<1)oval(160+sign*(4+k*(22+17*i)),y-4*k*(1-k)*(23-i*5),1.9-i*.35,2.3-i*.4,'#95ebff');
+  }
+ }
+ if(fall>=0&&fall<1){
+  ctx.translate(160,18+(y-33)*fall*fall);
+  ctx.scale(1-.15*fall,1+.19*fall);
+  ctx.beginPath();ctx.moveTo(0,-12);ctx.bezierCurveTo(3,-5,9,0,9,5);
+  ctx.bezierCurveTo(9,17,-9,17,-9,5);ctx.bezierCurveTo(-9,0,-3,-5,0,-12);
+  ctx.fillStyle=grad(-11,14,'#a8f5ff','#0870de');ctx.fill();
+  ctx.strokeStyle='#89e8ff';ctx.lineWidth=.85;ctx.stroke();
+  oval(-3,4,1.6,3,'#edffff');
+ }
+ ctx.restore();
+}
+function waterFrames(previous,count){
+ const added=previous==null?Math.min(count,1):Math.max(0,count-previous);
+ // Coalesce very large imports, keeping the count exact.
+ return {added,steps:Math.min(12,Math.ceil(added))};
+}
+function mountPool(){
+ stopPool();
+ const button=$('.water-scene');
+ if(!button)return;
+ const ctx=button.querySelector('canvas').getContext('2d');
+ if(!ctx)return;
+ const count=waterCount(current.selected.day.entries), dateKey=page+day;
+ const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ let frame=0,observer,started=false;
+ stopPool=()=>{observer?.disconnect();cancelAnimationFrame(frame);button.onclick=null};
+ const still=()=>drawPool(ctx,count,0);
+ function play(previous){
+  cancelAnimationFrame(frame);
+  const {added,steps}=waterFrames(previous,count);
+  if(!steps||motion.matches){still();return}
+  const period=steps>3?550:820;
+  let start;
+  function tick(now){
+   start??=now;
+   const elapsed=now-start, i=Math.floor(elapsed/period);
+   if(i>=steps||motion.matches){still();return}
+   const phase=elapsed/period-i,impact=(phase-.44)/.56;
+   const rise=1-(1-Math.max(0,impact))**3;
+   drawPool(ctx,count-added+added*(i+rise)/steps,phase/.44,impact);
+   frame=requestAnimationFrame(tick);
+  }
+  drawPool(ctx,count-added,0);
+  frame=requestAnimationFrame(tick);
+ }
+ function enter(){
+  if(started)return;
+  started=true;observer?.disconnect();
+  const previous=seenWater.get(dateKey);
+  seenWater.set(dateKey,count);
+  play(previous);
+ }
+ still();
+ button.disabled=motion.matches||count===0;
+ button.onclick=()=>started?play(count-Math.min(1,count)):enter();
+ if('IntersectionObserver' in window){
+  observer=new IntersectionObserver(rows=>{if(rows.some(r=>r.intersectionRatio>=.35)&&button.isConnected)enter()},{threshold:.35});
+  observer.observe(button);
+ }else enter();
 }
 function nutrition(){
  const m=current.selected.nutrition.metrics, cal=m.calories_kcal;
@@ -295,7 +421,7 @@ function nutrition(){
  ${head('food','Nutrition','<span class="pill">'+(closed?'Complete':'Open')+'</span>')}
  <div class="fuel">${ring}<div class="macros">${bars}</div></div>${legend}
  <div class="row foot"><span>${caption}</span><span>${partial?'* Partial totals':current.selected.nutrition.estimated_items+' estimated items'}</span></div>
- ${waterSummary(current.selected.day.entries)}
+ ${page==="Journal"?"":waterSummary(current.selected.day.entries)}
  </section>`;
 }
 // Convert at the display boundary so dated readings and drawing controls stay metric.
@@ -385,12 +511,13 @@ function journal(full=false){
  const list=current.selected.day.entries;
  const items=full?list.filter(e=>!isNote(e)):list.filter(e=>e.kind==='food');
  const lines=items.map(e=>{
+  if(e.kind==='food'&&e.product_id==='plain-water-glass')return waterLine(e);
   const text=e.kind==='food'?(e.nutrition?.calories_kcal==null?'— kcal':num(e.nutrition.calories_kcal)+' kcal'):e.recovery?.sleep_minutes?duration(e.recovery.sleep_minutes):e.amount?reading(e.amount,e.unit):'';
   return `<div class="line"><div class="data"><span class="badge ${e.kind}">${icon(e.kind)}</span><div><b>${esc(e.description)}</b><small>${esc(e.accuracy)} · ${esc(e.source)}</small></div></div><b class="amount">${text}</b>${mealMacros(e)}</div>`
  }).join('');
  const action=full?(!reader&&!demo?btn('add','Add entry',icon('plus')+' Add','primary'):''):btn('Journal','Open journal','View journal '+icon('right'),'link');
  const done=current.selected.day.status==='complete';
- return `<section>${head('Journal',full?'Activity log':'Food log',action)}<div>${lines||'<div class="empty">No entries yet</div>'}</div>
+ return `<section>${head('Journal',full?'Activity log':'Food log',action)}${full?waterSummary(list):''}<div>${lines||'<div class="empty">No entries yet</div>'}</div>
  ${full&&!reader&&!demo?'<div class="foot">'+btn('finish','Change food log status',done?'Reopen food log':'Mark food log complete','link')+'</div>':''}</section>`;
 }
 const reasons={
@@ -733,6 +860,7 @@ function render(){
  ${reader?'<p class="snapshot">Read only · '+connectionStatus()+'</p>':''}<div class="grid">${layout()}</div>`;
  $('.controls input').onchange=e=>load(e.target.value);
  inspect();
+ mountPool();
 }
 
 
