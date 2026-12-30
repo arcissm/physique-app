@@ -847,8 +847,8 @@ function body(){
 function layout(){
  const stack=content=>'<div class="stack">'+content+'</div>';
  if(page==='Body')return body();
- if(page==='Coach')return coach(true)+margins();
- if(page==='Journal')return stack(margins()+journal(true))+stack(nutrition()+recovery());
+ if(page==='Coach')return coach(true);
+ if(page==='Journal')return stack(margins()+journal(true))+stack(recovery());
  const water=`<section class="water-card" aria-label="Water">${waterSummary(current.selected.day.entries,true)}</section>`;
  return stack(nutrition()+water)+graph();
 }
