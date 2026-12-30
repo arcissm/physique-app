@@ -276,14 +276,14 @@ function waterCount(entries){
  return entries.filter(e=>e.kind==='food'&&e.product_id==='plain-water-glass'&&e.unit==='serving')
   .reduce((sum,e)=>sum+e.amount,0);
 }
-function waterSummary(entries){
+function waterSummary(entries,compact=false){
  const n=waterCount(entries);
  return `<div class="water-log">
  <div class="row"><b>Water</b><strong>${num(n)} ${n===1?'glass':'glasses'} logged</strong></div>
  <button type="button" class="water-scene" aria-label="Replay water drop without adding a glass">
  <canvas width="960" height="384" aria-hidden="true"></canvas></button>
- <div class="row"><b>Daily fluid guide</b><b>${fluidGuide} standard glasses</b></div>
- <p>All drinks count toward this guide for adult men. The pool tracks plain water only. Glass sizes and sweat losses vary.</p></div>`;
+ ${compact?'':`<div class="row"><b>Daily fluid guide</b><b>${fluidGuide} standard glasses</b></div>
+ <p>All drinks count toward this guide for adult men. The pool tracks plain water only. Glass sizes and sweat losses vary.</p>`}</div>`;
 }
 // Fixed drawing coordinates. The surface rises only after impact.
 function drawPool(ctx,level,fall=-1,impact=-1){
@@ -421,7 +421,6 @@ function nutrition(){
  ${head('food','Nutrition','<span class="pill">'+(closed?'Complete':'Open')+'</span>')}
  <div class="fuel">${ring}<div class="macros">${bars}</div></div>${legend}
  <div class="row foot"><span>${caption}</span><span>${partial?'* Partial totals':current.selected.nutrition.estimated_items+' estimated items'}</span></div>
- ${page==="Journal"?"":waterSummary(current.selected.day.entries)}
  </section>`;
 }
 // Convert at the display boundary so dated readings and drawing controls stay metric.
@@ -850,7 +849,8 @@ function layout(){
  if(page==='Body')return body();
  if(page==='Coach')return coach(true)+margins();
  if(page==='Journal')return stack(margins()+journal(true))+stack(nutrition()+recovery());
- return nutrition()+graph()+stack(journal()+recovery())+stack(margins()+coach());
+ const water=`<section class="water-card" aria-label="Water">${waterSummary(current.selected.day.entries,true)}</section>`;
+ return stack(nutrition()+water)+graph();
 }
 function render(){
  $('nav').innerHTML=['Today','Body','Journal','Coach'].map(n=>btn(n,n,icon(n)+n,n===page?'on':'')).join('');
