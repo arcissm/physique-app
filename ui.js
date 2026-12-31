@@ -445,14 +445,11 @@ function graph(){
  const scale=bodyScale(valid),low=scale[0],high=scale.at(-1);
  const x=i=>6+365*i/Math.max(1,points.length-1),y=v=>12+128*(high-v)/(high-low);
  const ticks=scale.map(v=>`<path d="M5 ${y(v)}H372" stroke="var(--line)" stroke-dasharray="3 4"/><text x="409" y="${4+y(v)}" text-anchor="end" fill="var(--sub)" font-size="11">${num(v)}</text>`).join('');
- let path='',area='';
- points.forEach((v,i)=>{
-  if(v==null)return;
-  if(points[i-1]==null){path+=' M';area+=' M'+x(i)+' 141 L'}else{path+=' L';area+=' L'}
-  path+=x(i)+' '+y(v);area+=x(i)+' '+y(v);
-  if(points[i+1]==null)area+=' L'+x(i)+' 141 Z';
- });
- const dots=points.map((v,i)=>v==null?'':`<circle cx="${x(i)}" cy="${y(v)}" r="${points.slice(i+1).some(p=>p!=null)?2.3:4.5}" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>`).join('');
+ // Keep calendar spacing across gaps, but draw only recorded measurements.
+ const measured=points.flatMap((v,i)=>v==null?[]:[{x:x(i),y:y(v)}]);
+ const path=measured.map((p,i)=>(i?'L':'M')+p.x+' '+p.y).join(' ');
+ const area=measured.length>1?path+' L'+measured.at(-1).x+' 141 L'+measured[0].x+' 141 Z':'';
+ const dots=measured.map((p,i)=>`<circle cx="${p.x}" cy="${p.y}" r="${i===measured.length-1?4.5:2.3}" fill="var(--accent)" stroke="var(--panel)" stroke-width="1"/>`).join('');
  const series=valid.length?`<div class="chart"><svg viewBox="0 0 414 154" preserveAspectRatio="none" aria-hidden="true">
  <defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="var(--accent)" stop-opacity=".29"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>${ticks}
  <path d="${area}" fill="url(#fade)"/><path d="${path}" stroke="var(--signal)" stroke-width="2.6" vector-effect="non-scaling-stroke" fill="none" stroke-linejoin="round"/>${dots}</svg>
