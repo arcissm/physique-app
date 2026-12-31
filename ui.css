@@ -226,3 +226,19 @@ section{border-radius:5px}.grid>.chartcard .chart svg{height:150px}.head{margin-
 .water-card .water-scene{margin:12px 0 0}
 .water-card .water-log b{font-size:16px}
 .stack + .chartcard{align-self:start}
+
+.training-case{background:linear-gradient(150deg,#211e1b,#121215 75%);border-color:#484039}
+.training-case small{color:#edcea0}
+.medals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 3px;margin:15px -5px 0}
+.earned{color:var(--metal);flex-direction:column;gap:5px;padding:5px 0 7px;border-radius:7px;min-width:0;font-size:11px}
+.earned svg{width:min(94%,60px);height:auto;transition:transform .18s}
+.earned span{color:var(--sub)}
+.earned:hover,.earned[aria-pressed=true]{color:var(--metal);background:#ffffff0c}
+.earned[aria-pressed=true] span{color:var(--metal)}
+.earned[aria-pressed=true] svg{transform:translateY(-3px);filter:drop-shadow(0 3px 6px #0009)}
+.medal-info{border-top:1px solid #ffffff1f;margin-top:12px;padding-top:12px;font-size:13px;overflow-wrap:anywhere}
+.training-case details{margin-top:10px}
+.training-case summary{font-size:13px}
+@media(prefers-reduced-motion:reduce){.earned svg{transition:none}}
+.medal-period{color:var(--sub);font-size:12px;margin-top:3px}
+.training-case .row{flex-wrap:wrap;gap:4px}
