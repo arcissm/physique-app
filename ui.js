@@ -844,11 +844,64 @@ function body(){
  <p>The chart shows daily averages. Weekly rates use readings taken under matching conditions.</p></section>
  <section class="wide">${head('weight','Measurements')}<div>${extra}${entries.map(m=>`<div class="line"><span>${short(m.date)} · ${esc(m.conditions.site||m.kind)}</span><b>${reading(m.value,m.unit)}</b></div>`).join('')||(extra?'':'<p>No readings yet.</p>')}</div></section>`
 }
+// Earned training days in the loaded journal, through the selected date.
+function trainingCase(){
+ const earned=[];
+ for(const date of dates){
+  if(date>day)break;
+  const sessions=days[date].selected.day.entries.filter(e=>e.kind==='exercise');
+  if(sessions.length)earned.push({date,sessions});
+ }
+ if(!earned.length)return '';
+ earned.reverse();
+ const marks={
+  climb:['#9cd8ff','M2 19 10 5l4 7 2-3 6 10H2Z M7 11l3 2 3-2'],
+  power:['#ff936e','M14 2 4 14h7l-1 8 10-13h-7Z'],
+  bars:['#ffd480','M3 5h18 M5 5v15 M19 5v15 M9 5v5m6-5v5 M9 10l3 4 3-4 M12 14v4m-3 3 3-3 3 3'],
+  lift:['#d4b6ff','M2 12h20 M5 7v10 M8 5v14 M16 5v14 M19 7v10'],
+  star:['#87e3c6','M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z']
+ };
+ const badge=({date,sessions},i)=>{
+  const title=sessions.map(e=>e.description||'Workout').join(' · ');
+  const [tone,path]=/calisthen/i.test(title)?marks.bars:/crossfit|emom/i.test(title)?marks.power:
+    /walk|incline|treadmill|hik/i.test(title)?marks.climb:/strength|lift/i.test(title)?marks.lift:marks.star;
+  return `<button type="button" class="earned" style="--metal:${tone}" aria-label="${esc(short(date)+' · '+title)}" aria-pressed="${i===0}">
+   <svg viewBox="0 0 60 66" aria-hidden="true">
+    <path fill="currentColor" d="M11 2h14l10 20H21zM35 2h14L39 22H25z"/>
+    <path fill="#17151a" opacity=".6" d="M16 2h4l10 20h-4zM40 2h4L34 22h-4z"/>
+    <path fill="currentColor" d="M30 12 53 25v26L30 64 7 51V25Z"/>
+    <path fill="#101016" opacity=".32" d="M7 25l23 13V64L7 51zm46 0v26L30 64V38z"/>
+    <path fill="#19191e" d="M30 17 49 28v20L30 59 11 48V28Z"/>
+    <path fill="currentColor" opacity=".13" d="M30 17 49 28v20L30 59 11 48V28Z"/>
+    <path transform="translate(17 25) scale(1.08)" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none" d="${path}"/>
+   </svg><span>${esc(short(date))}</span></button>`;
+ };
+ const group=(from,to)=>'<div class="medals">'+earned.slice(from,to).map((r,i)=>badge(r,from+i)).join('')+'</div>';
+ return `<section class="training-case" aria-label="Workout collection">
+ <div class="row"><h2>Training medals</h2><small>${earned.length} ${earned.length===1?'day':'days'}</small></div>
+ <div class="medal-period">${esc(short(dates[0]))} – ${esc(short(day))}</div>
+ ${group(0,5)}
+ ${earned.length>5?'<details><summary>Earlier medals ('+(earned.length-5)+')</summary>'+group(5)+'</details>':''}
+ <div class="medal-info" aria-live="polite"></div></section>`;
+}
+function mountTrainingCase(){
+ const card=$('.training-case');
+ if(!card)return;
+ const buttons=card.querySelectorAll('.earned');
+ const select=button=>{
+  for(const b of buttons)b.setAttribute('aria-pressed',String(b===button));
+  card.querySelector('.medal-info').textContent=button.getAttribute('aria-label');
+ };
+ for(const button of buttons)button.onclick=()=>select(button);
+ const older=card.querySelector('details');
+ if(older)older.ontoggle=()=>{if(!older.open&&older.querySelector('[aria-pressed=true]'))select(buttons[0])};
+ select(buttons[0]);
+}
 function layout(){
  const stack=content=>'<div class="stack">'+content+'</div>';
  if(page==='Body')return body();
  if(page==='Coach')return coach(true);
- if(page==='Journal')return stack(margins()+journal(true))+stack(recovery());
+ if(page==='Journal')return stack(trainingCase()+margins()+journal(true))+stack(recovery());
  const water=`<section class="water-card" aria-label="Water">${waterSummary(current.selected.day.entries,true)}</section>`;
  return stack(nutrition()+water)+graph();
 }
@@ -860,6 +913,7 @@ function render(){
  ${reader?'<p class="snapshot">Read only · '+connectionStatus()+'</p>':''}<div class="grid">${layout()}</div>`;
  $('.controls input').onchange=e=>load(e.target.value);
  inspect();
+ mountTrainingCase();
  mountPool();
 }
 
